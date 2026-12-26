@@ -111,7 +111,7 @@ namespace Elapsong.Core
 
             if (StreakLevel > 0 && beat > StreakUntilBeat) { StreakLevel = 0; TapRun = 0; }
 
-            pay *= Health * PrestigeMultiplier * ResonanceBonus * StreakBonus;
+            if (pay > 0) pay *= Health * PrestigeMultiplier * GhostPush * ResonanceBonus * StreakBonus;
             S.WearBeats += 1;
             Earn(pay);
 
@@ -165,9 +165,19 @@ namespace Elapsong.Core
         }
 
         /// <summary>Displayed income: averaged, including the current health.</summary>
-        public double PulsesPerSecond => PerSecond(MeanPerBeat());
+        public double PulsesPerSecond { get { double own = OwnPerSecond; return own * PushAt(own); } }
+        public double RingPerSecond(int i) => PerSecond(MeanPerBeat(i)) * GhostPush;
         double PerSecond(double perBeat) => perBeat * Health * PrestigeMultiplier * Bpm / 60.0;
-        public double RingPerSecond(int i) => PerSecond(MeanPerBeat(i));
+        /// <summary>What the run makes without the ghosts, which is what they compare themselves with.</summary>
+        double OwnPerSecond => PerSecond(MeanPerBeat());
+
+        /// <summary>The newest reels play along and pull a slower run up towards their own speed. Each fades to ×1 as the run catches up with it.</summary>
+        public double GhostPush => S.Reels.Count == 0 ? 1 : PushAt(OwnPerSecond);
+        double PushAt(double own) { double m = 1; for (int i = Math.Max(0, S.Reels.Count - B.ghostsPlaying); i < S.Reels.Count; i++) m *= Push(S.Reels[i], own); return m; }
+        double Push(GhostReel r, double own) => own > 0 && r.Speed > own ? Math.Pow(r.Speed / own, B.ghostPull) : 1;
+        public double PushOf(GhostReel r) => Push(r, OwnPerSecond);
+        /// <summary>The nth newest reel, if it is one of those that play.</summary>
+        public GhostReel Playing(int n) => n < B.ghostsPlaying && n < S.Reels.Count ? S.Reels[S.Reels.Count - 1 - n] : null;
 
         /// <summary>How much the whole income a second would rise with these purchases, the meetings with other rings included.</summary>
         public double GainPerSecond(int ring, int levels, int echoes)
@@ -176,7 +186,7 @@ namespace Elapsong.Core
             S.Rings[ring].Level = l + levels; S.Rings[ring].Echoes = e + echoes;
             double then = PulsesPerSecond; S.Rings[ring].Level = l; S.Rings[ring].Echoes = e; return then - now;
         }
-        public double BpmGainPerSecond => PulsesPerSecond * B.bpmPerStep / Bpm;
+        public double BpmGainPerSecond { get { double own = OwnPerSecond, then = own * (1 + B.bpmPerStep / Bpm); return then * PushAt(then) - own * PushAt(own); } }
 
         /// <summary>Mean beats between events of at least k rings.</summary>
         public double MeanBeatsBetween(int k)
@@ -228,7 +238,7 @@ namespace Elapsong.Core
             double decaying = Math.Max(0, Math.Min(beats, floorAt - from));
             double integral = decaying > 0 ? (Math.Exp(-rate * from) - Math.Exp(-rate * (from + decaying))) / rate : 0;
             integral += (beats - decaying) * B.healthFloor;
-            double earned = MeanPerBeat() * PrestigeMultiplier * integral;
+            double earned = MeanPerBeat() * PrestigeMultiplier * GhostPush * integral;
             S.WearBeats += beats;
             S.Resonance = 0;
             S.LifetimeBeats += (long)beats;
@@ -316,7 +326,7 @@ namespace Elapsong.Core
             if (!InTime(beat))
             {
                 StreakLevel = 0; TapRun = 0;
-                if (S.FirstTapUsed) { lost = Math.Min(MeanPerBeat() * Health * PrestigeMultiplier * B.missBeats, S.Pulses * B.missShare); S.Pulses -= lost; }
+                if (S.FirstTapUsed) { lost = Math.Min(MeanPerBeat() * Health * PrestigeMultiplier * GhostPush * B.missBeats, S.Pulses * B.missShare); S.Pulses -= lost; }
                 return TapGrade.Miss;
             }
             if (near == _lastTap) return TapGrade.Ignored; // one lamp, one tap
@@ -364,7 +374,7 @@ namespace Elapsong.Core
             else
             {
                 Hits(target, out int p, out int e);
-                pay = BasePayout(p, e, out k) * Health * PrestigeMultiplier * ResonanceBonus;
+                pay = BasePayout(p, e, out k) * Health * PrestigeMultiplier * GhostPush * ResonanceBonus;
             }
             bonus = pay * B.syncBonus;
             Earn(bonus);
@@ -423,7 +433,7 @@ namespace Elapsong.Core
             foreach (RingState r in S.Rings) if (r.Owned) n++;
             var reel = new GhostReel
             {
-                Number = S.TierCount[0] + 1, Bpm = Bpm, Health = Health, Pulses = S.RunPulses, BestEvent = S.RunBestEvent,
+                Number = S.TierCount[0] + 1, Bpm = Bpm, Health = Health, Speed = PulsesPerSecond, Pulses = S.RunPulses, BestEvent = S.RunBestEvent,
                 Primes = new int[n], Echoes = new int[n], Seed = unchecked((uint)S.LastPaidBeat * 2654435761u) | 1u,
             };
             for (int i = 0, j = 0; i < S.Rings.Length; i++)

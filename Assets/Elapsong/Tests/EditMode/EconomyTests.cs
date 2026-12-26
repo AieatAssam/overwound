@@ -142,6 +142,20 @@ namespace Elapsong.Tests
         }
 
         [Test]
+        public void OnlyTheTwoNewestReelsPushAndTheyFadeAsTheRunCatchesUp()
+        {
+            Economy e = New(5, 5, 5); GameState s = e.S; double own = e.PulsesPerSecond;
+            foreach (double x in new[] { 1e9, 1000, 10 }) s.Reels.Add(new GhostReel { Speed = own * x });
+            Assert.AreEqual(Math.Pow(1000 * 10, e.B.ghostPull), e.GhostPush, 1e-9); Assert.AreEqual(own * e.GhostPush, e.PulsesPerSecond, own * 1e-9);
+            double sum = 0; for (int i = 0; i < 3; i++) sum += e.RingPerSecond(i); Assert.AreEqual(e.PulsesPerSecond, sum, sum * 1e-9);
+            double before = e.PulsesPerSecond, gain = e.GainPerSecond(1, 30, 0), push = e.GhostPush; s.Rings[1].Level += 30;
+            Assert.Greater(gain, 0); Assert.AreEqual(before + gain, e.PulsesPerSecond, before * 1e-9); Assert.Less(e.GhostPush, push);
+            for (int i = 0; i < 3; i++) s.Rings[i].Level += 200; Assert.AreEqual(1, e.GhostPush);
+            s.RunPulses = 9e8; s.RunSeconds = 999; double now = e.PulsesPerSecond; e.Prestige(0, out GhostReel r); Assert.AreEqual(now, r.Speed, now * 1e-9); Assert.Greater(e.GhostPush, 1);
+            Assert.AreEqual(1e6, new GhostReel { Pulses = 2e8 }.Speed, "an older reel gets an estimate");
+        }
+
+        [Test]
         public void LargeEffectsStayRare()
         {
             Economy e = New(1, 1, 1, 1, 1, 1);

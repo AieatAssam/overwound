@@ -46,7 +46,7 @@ namespace Elapsong.Core
             foreach (GhostReel g in s.Reels)
                 reels.Add(new JObject
                 {
-                    ["number"] = g.Number, ["bpm"] = D(g.Bpm), ["health"] = D(g.Health), ["pulses"] = D(g.Pulses), ["best"] = g.BestEvent,
+                    ["number"] = g.Number, ["bpm"] = D(g.Bpm), ["health"] = D(g.Health), ["pulses"] = D(g.Pulses), ["speed"] = D(g.Speed), ["best"] = g.BestEvent,
                     ["muted"] = g.Muted, ["primes"] = new JArray(g.Primes), ["echoes"] = new JArray(g.Echoes), ["seed"] = g.Seed,
                 });
             var body = new JObject
@@ -122,7 +122,7 @@ namespace Elapsong.Core
                 foreach (JToken t in (JArray)meta["reels"])
                     s.Reels.Add(new GhostReel
                     {
-                        Number = (int)t["number"], Bpm = N(t["bpm"], 90), Health = N(t["health"], 1), Pulses = N(t["pulses"]), BestEvent = (int)t["best"],
+                        Number = (int)t["number"], Bpm = N(t["bpm"], 90), Health = N(t["health"], 1), Pulses = N(t["pulses"]), Speed = N(t["speed"]), BestEvent = (int)t["best"],
                         Muted = (bool)t["muted"], Primes = Ints((JArray)t["primes"]), Echoes = Ints((JArray)t["echoes"]), Seed = (uint)t["seed"],
                     });
 

@@ -9,6 +9,9 @@ namespace Elapsong.Core
     {
         public int Number;
         public double Bpm, Health, Pulses;
+        /// <summary>Pulses per second when the run ended. Reels from before this was kept get an estimate: a run usually makes about 200 seconds' worth of its last speed.</summary>
+        public double Speed { get => _speed > 0 ? _speed : Pulses / 200; set => _speed = value; }
+        double _speed;
         public int BestEvent;
         public bool Muted;
         public int[] Primes = Array.Empty<int>();

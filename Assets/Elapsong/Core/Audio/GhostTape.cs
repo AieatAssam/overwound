@@ -9,7 +9,7 @@ namespace Elapsong.Core
     /// </summary>
     public sealed class GhostTape
     {
-        public const int Rate = 12000, Beats = 32, MaxAudible = 8;
+        public const int Rate = 12000, Beats = 32;
         readonly float[][] _loops; readonly double[] _at; readonly float _gain;
 
         GhostTape(List<float[]> loops)
@@ -18,11 +18,11 @@ namespace Elapsong.Core
             _gain = _loops.Length == 0 ? 0 : (float)(0.34 / Math.Sqrt(_loops.Length));
         }
 
-        /// <summary>Slow: call from a worker thread. Uses the newest reels that are not muted.</summary>
+        /// <summary>Slow: call from a worker thread. Only the newest reels play, and of those the ones that are not muted.</summary>
         public static GhostTape Render(IReadOnlyList<GhostReel> reels, Balance b, DrumKit kit)
         {
             var loops = new List<float[]>();
-            for (int i = reels.Count - 1; i >= 0 && loops.Count < MaxAudible; i--) if (!reels[i].Muted) loops.Add(Loop(reels[i], b, kit));
+            for (int i = reels.Count - 1; i >= Math.Max(0, reels.Count - b.ghostsPlaying); i--) if (!reels[i].Muted) loops.Add(Loop(reels[i], b, kit));
             return new GhostTape(loops);
         }
 

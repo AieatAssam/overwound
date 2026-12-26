@@ -132,7 +132,7 @@ namespace Elapsong
             float q = (Time.time - _pop) / .2f; if (q < 1.2f) { float z = 1 + .08f * Mathf.Sin(Mathf.Clamp01(q) * Mathf.PI); _badge.style.scale = new Scale(new Vector3(z, z, 1)); }
             _slow -= dt; if (_slow > 0) return; _slow = .1f;
             GameState g = _s.S; Economy e = _s.Eco;
-            _rate.Set("+" + Format.Number(e.PulsesPerSecond) + " / s"); _tape.Set(g.Has(UnlockFlag.Meter) ? $"TAPE {Mathf.RoundToInt((float)e.Health * 100)}%" : "");
+            double push = e.GhostPush; _rate.Set("+" + Format.Number(e.PulsesPerSecond) + " / s" + (push >= 1.05 ? $" · GHOSTS {Times(Math.Round(push, 1))}" : "")); _tape.Set(g.Has(UnlockFlag.Meter) ? $"TAPE {Mathf.RoundToInt((float)e.Health * 100)}%" : "");
             _crate.Show(g.Has(UnlockFlag.Workshop));
             if (Time.time > _badgeUntil)
             {
@@ -162,7 +162,7 @@ namespace Elapsong
             if (_l.Columns > 1) { _colB = Ui.Box(cols, "grow"); _colB.style.flexBasis = 0; _colB.style.marginLeft = 10; }
             if (_tab == 0) for (int i = 0; i < 8; i++) if (_s.Eco.RingVisible(i)) RingCard(i);
             if (_tab == 1) TapeCards();
-            if (_tab == 2) CollectedCard();
+            if (_tab == 2) { CollectedCard(); GhostCard(); }
             if (_tab == 2) for (int t = 0; t < 5; t++) if (_s.Eco.TierVisible(t)) TierCard(t);
             if (_tab == 2) Guide(_colA);
         }
@@ -230,7 +230,7 @@ namespace Elapsong
                 Label v = Row(c, "", out Label n); n.style.color = new Color(.92f, .87f, .78f); n.style.marginTop = 4; Label note = Ui.Text(c, each, "small wrap"); note.style.marginBottom = 3; _live.Add(() => { n.Set($"{Format.Number(held())} {what}"); v.Set(effect()); });
             }
             Line(() => g.Currency[0], "Oxide", $"Each adds {b.tiers[0].bonusPerUnit * 100:0}% to all income. Bounce a run to earn it.", () => Percent(b.tiers[0].bonusPerUnit * g.Currency[0] * 100));
-            Line(() => g.GhostReelCount, "Ghost reels", $"Each adds {b.ghostReelBonus * 100:0}% to all income, even when muted. One for every bounce.", () => Percent(b.ghostReelBonus * g.GhostReelCount * 100));
+            Line(() => g.GhostReelCount, "Ghost reels", $"Each adds {b.ghostReelBonus * 100:0}% to all income. One for every bounce.", () => Percent(b.ghostReelBonus * g.GhostReelCount * 100));
             for (int i = 1; i < 5; i++)
             {
                 int t = i; if (!e.TierVisible(t)) break;
@@ -238,14 +238,28 @@ namespace Elapsong
             }
         }
 
-        static readonly string[] TierText = { "Ends this run and saves it as a ghost reel. Rings and tape upgrades start again. Your collection stays.", "Trades all your Oxide for Acetate and starts a new run. Ghost reels stay, and rings 3 and 5 keep an echo from now on.", "Trades your Acetate, Oxide and ghost reels for Vault Seals. Opens rings 19 and 23.", "Trades everything above for Dubplates.", "Trades everything above for Signal." };
+        /// <summary>The reels that play along, how fast they were and how much they push this run right now.</summary>
+        void GhostCard()
+        {
+            Economy e = _s.Eco; if (_s.S.Reels.Count == 0) return; VisualElement c = Card("well-soft"); c.style.flexDirection = FlexDirection.Column; c.style.alignItems = Align.Stretch;
+            VisualElement h = Ui.Box(c, "row"); Ui.Text(h, "Playing along", "grow"); Label total = Ui.Text(h, "", "lit right");
+            Ui.Text(c, "Your two newest ghost reels pull this run up towards the speed they ended at. The push fades as you catch up.", "small wrap").style.marginBottom = 4;
+            for (int i = 0; i < _s.B.ghostsPlaying; i++)
+            {
+                int n = i; Label v = Row(c, "", out Label name);
+                _live.Add(() => { GhostReel r = e.Playing(n); v.parent.Show(r != null); if (r == null) return; double p = e.PushOf(r); name.Set($"Reel {r.Number:00}, {Format.Number(r.Speed)}/s"); v.Set(p > 1.005 ? Times(p) : "Caught up"); });
+            }
+            _live.Add(() => total.Set($"{Times(e.GhostPush)} income"));
+        }
+
+        static readonly string[] TierText = { "Ends this run and saves it as a ghost reel. Rings and tape upgrades start again. Your collection stays.", "Trades all your Oxide for Acetate and starts a new run. Ghost reels stay, and rings 3 and 5 keep an echo from now on.", "Trades your Acetate, Oxide and ghost reel bonus for Vault Seals. Opens rings 19 and 23.", "Trades everything above for Dubplates.", "Trades everything above for Signal." };
 
         void TierCard(int t)
         {
             TierSpec p = _s.B.tiers[t]; Economy e = _s.Eco; string unit = t == 0 ? "pulses" : _s.B.tiers[t < 3 ? t - 1 : t == 3 ? 1 : 2].currency;
             VisualElement c = Card(); c.style.flexDirection = FlexDirection.Column; c.style.alignItems = Align.Stretch;
             VisualElement h = Ui.Box(c, "row"); Ui.Text(h, p.name, "grow"); Label gain = Ui.Text(h, "", "coral right"); Label sub = Ui.Text(c, TierText[t], "small wrap"); sub.style.marginTop = 2; sub.style.marginBottom = 4;
-            Label made = Row(c, t == 0 ? "Pulses made this run" : t < 3 ? $"{unit} you hold" : $"{unit} earned so far", out _), pays = Row(c, "Pays", out _), hold = Row(c, $"Your {p.currency}", out _), next = Row(c, "", out Label nextName), income = Row(c, "Income multiplier", out _);
+            Label made = Row(c, t == 0 ? "Pulses made this run" : t < 3 ? $"{unit} you hold" : $"{unit} earned so far", out _), pays = Row(c, "Pays", out _), hold = Row(c, $"Your {p.currency}", out _), next = Row(c, "", out Label nextName), income = Row(c, "Income multiplier", out _), speed = t == 0 ? Row(c, "The new reel plays at", out _) : null;
             Label why = Ui.Text(c, t == 0 ? $"{Gate(p.gate)} pulses pay 1. Ten times the pulses pay about double. Spent pulses count too." : $"{Gate(p.gate)} {unit} pay 1. Income can dip at first, because this spends all your {unit}, but everything you earn after counts for more.", "small wrap"); why.style.marginTop = 4; why.style.marginBottom = 8;
             var slide = new SlideKey(c, () => { if (_s.Prestige(t)) { _dirty = true; Refresh(); } });
             _live.Add(() =>
@@ -255,6 +269,7 @@ namespace Elapsong
                 pays.Set(r >= 1 ? $"+{Format.Number(r)} {p.currency}{(t == 0 ? ", +1 reel" : "")}" : "Nothing yet"); double now = _s.S.Currency[t]; hold.Set(r >= 1 ? $"{Format.Number(now)} → {Format.Number(now + r)}" : Format.Number(now));
                 nextName.Set($"For +{Format.Number(r + 1)} you need"); next.Set($"{Format.Price(e.NeededForMore(t, r))} {unit}");
                 income.Set(r >= 1 ? $"{Times(e.PrestigeMultiplier)} → {Times(e.MultiplierAfter(t))}" : Times(e.PrestigeMultiplier));
+                speed?.Set($"{Format.Number(e.PulsesPerSecond)}/s");
                 slide.Look(ok, ok ? "SLIDE TO " + p.verb.ToUpperInvariant() : have < p.gate ? $"{Format.Number(have)} / {Format.Number(p.gate)} {unit}".ToUpperInvariant() : $"READY IN {Math.Ceiling(wait):0} S");
             });
         }
@@ -271,6 +286,7 @@ namespace Elapsong
             Part("TAPE HEALTH", $"Tape wears as it plays, and all income is multiplied by its health, down to {b.healthFloor * 100:0}%. Preservation slows the wear. A bounce loads fresh tape.");
             Part("RESONANCE", $"When two rings' long lamps pass the needle on back-to-back beats, income rises {b.resonancePerCharge * 100:0}%, up to {b.resonanceCap * 100:0}%. It fades within a few beats. Owning more rings makes it happen more often.");
             Part("OXIDE AND GHOST REELS", $"A bounce ends the run and pays Oxide for the pulses it made: 1 at {Gate(b.tiers[0].gate)}, about double for every ten times more. Each Oxide adds {b.tiers[0].bonusPerUnit * 100:0}% to all income, and each ghost reel {b.ghostReelBonus * 100:0}%. Bounce early at first, then let each run grow.");
+            Part("GHOSTS PLAYING ALONG", $"You hear your {b.ghostsPlaying} newest reels. While your run is slower than a reel was when it ended, that reel multiplies your income: by {Math.Pow(10, b.ghostPull):0.00} for every ten times faster it was. Finish a run at a high speed and the next one starts quicker. Muting a reel only silences it.");
             Part("ACETATE AND BEYOND", $"At {b.tiers[1].gate:0} Oxide you can trade it all for Acetate. Each Acetate adds {b.tiers[1].bonusPerUnit * 100:0}%, and that multiplies your Oxide and reels. Later currencies work the same way, one on top of the other.");
         }
 
@@ -315,11 +331,11 @@ namespace Elapsong
             void Chip(VisualElement r, string text, bool on, Action a) { var c = new Button(a) { text = "" }; c.RemoveFromClassList("unity-button"); c.style.backgroundColor = StyleKeyword.Null; c.style.minHeight = 44; c.style.justifyContent = Justify.Center; c.style.backgroundColor = Color.clear; Ui.Add(c, r); VisualElement k = Ui.Box(c, on ? "chip on" : "chip"); Ui.Text(k, text); }
 
             Ui.Text(b, "GHOST REELS", "section");
-            if (g.Reels.Count == 0) Ui.Text(b, "Bounce a run to archive it here.", "small");
+            Ui.Text(b, g.Reels.Count == 0 ? "Bounce a run to archive it here." : "The two newest play along with your run.", "small wrap");
             for (int i = g.Reels.Count - 1, shown = 0; i >= 0 && shown < 24; i--, shown++)
             {
-                GhostReel r = g.Reels[i]; VisualElement c = Ui.Box(b, "card well"); VisualElement ic = Ui.Icon(c, "reel"); ic.style.width = ic.style.height = 34; ic.style.marginRight = 10; ic.style.unityBackgroundImageTintColor = r.Muted ? new Color(.45f, .40f, .33f) : new Color(.93f, .80f, .55f);
-                VisualElement m = Ui.Box(c, "grow"); Ui.Text(m, $"Reel {r.Number:00} · {EventNames.Of(r.BestEvent)}"); Ui.Text(m, $"Rings to {r.Primes[r.Primes.Length - 1]} · {r.Bpm:0} BPM · {Format.Number(r.Pulses)} pulses", "small"); Chip(c, r.Muted ? "MUTED" : "PLAYING", !r.Muted, () => { _s.ToggleReel(r); Rebuild(); });
+                GhostReel r = g.Reels[i]; VisualElement c = Ui.Box(b, "card well"); VisualElement ic = Ui.Icon(c, "reel"); ic.style.width = ic.style.height = 34; ic.style.marginRight = 10; bool plays = i >= g.Reels.Count - _s.B.ghostsPlaying; ic.style.unityBackgroundImageTintColor = r.Muted || !plays ? new Color(.45f, .40f, .33f) : new Color(.93f, .80f, .55f);
+                VisualElement m = Ui.Box(c, "grow"); Ui.Text(m, $"Reel {r.Number:00} · {EventNames.Of(r.BestEvent)}"); Ui.Text(m, $"Rings to {r.Primes[r.Primes.Length - 1]} · {r.Bpm:0} BPM · {Format.Number(r.Speed)}/s", "small"); if (plays) Chip(c, r.Muted ? "MUTED" : "PLAYING", !r.Muted, () => { _s.ToggleReel(r); Rebuild(); });
             }
             void Group(string title, CatalogItem[] items, Func<string> now, Action<string> use, Action<VisualElement, string> swatch)
             {

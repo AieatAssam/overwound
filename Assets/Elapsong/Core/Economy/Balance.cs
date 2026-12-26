@@ -49,6 +49,9 @@ namespace Elapsong.Core
         public double preservationCost = 3500, preservationGrowth = 2.15;
 
         public double ghostReelBonus = 0.25; // kept until the Master Vault
+        /// <summary>How many of the newest reels are heard and push the run, and how hard: a reel that was ten times faster than the run multiplies income by 10^ghostPull.</summary>
+        public int ghostsPlaying = 2;
+        public double ghostPull = 0.10;
         public double bounceMinSeconds = 120;
 
         public double resonancePerCharge = 0.05, resonanceCap = 0.60, resonanceKeep = 0.875;
