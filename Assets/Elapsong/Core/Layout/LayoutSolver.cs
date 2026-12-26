@@ -144,9 +144,11 @@ namespace Elapsong.Core
             float cx = i.LeftHanded ? left + stage - 20 - t / 2 : left + 20 + t / 2;
             float cy = i.SafeTop + h - (fall > 0 ? fall + 20 : 20) - t / 2;
             float dx = cx - o.Dial.Cx, dy = cy - o.Dial.Cy;
-            bool clear = Math.Sqrt(dx * dx + dy * dy) >= d / 2 + t / 2 + 8, tall = h >= 760;
+            bool clear = Math.Sqrt(dx * dx + dy * dy) >= d / 2 + t / 2 + 8, tall = h >= 600;
             // A tall console has room for a large key at its foot, which is also where a hand holding the tablet rests.
-            if (tall) t = 124;
+            if (tall) t = h >= 760 ? 124 : 104;
+            // The shelf holds the meter and the small keys, so the key never sits on it.
+            clear = clear && (shelf <= 0 || cy + t / 2 <= o.Shelf.Y || cy - t / 2 >= o.Shelf.Bottom);
             if (!clear || tall) { cx = o.Console.Cx; cy = i.SafeTop + h - (tall ? 34 : 16) - t / 2; }
             o.Tap = new Box(cx - t / 2, cy - t / 2, t, t);
         }

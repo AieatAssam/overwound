@@ -33,6 +33,7 @@ namespace Elapsong.Tests
                             if (i.Detent != Detent.Full) Assert.IsFalse(o.Dial.Overlaps(o.Console), at + " dial/console");
                             if (o.Waterfall.W > 0) Assert.IsFalse(o.Dial.Overlaps(o.Waterfall), at + " dial/waterfall");
                         }
+                        if (o.ConsoleIsPanel) Assert.IsFalse(o.Tap.Overlaps(o.Shelf) || o.Tap.Overlaps(o.Waterfall) || Math.Sqrt((o.Tap.Cx - o.Dial.Cx) * (o.Tap.Cx - o.Dial.Cx) + (o.Tap.Cy - o.Dial.Cy) * (o.Tap.Cy - o.Dial.Cy)) < (o.Tap.W + o.Dial.W) / 2, at + " tap over the stage");
                         if (o.Waterfall.W > 0) Assert.GreaterOrEqual(o.Waterfall.H, 80, at);
                     }
         }
