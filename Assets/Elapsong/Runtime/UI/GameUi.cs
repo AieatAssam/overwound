@@ -246,7 +246,7 @@ namespace Elapsong
             VisualElement c = Card(); c.style.flexDirection = FlexDirection.Column; c.style.alignItems = Align.Stretch;
             VisualElement h = Ui.Box(c, "row"); Ui.Text(h, p.name, "grow"); Label gain = Ui.Text(h, "", "coral right"); Label sub = Ui.Text(c, TierText[t], "small wrap"); sub.style.marginTop = 2; sub.style.marginBottom = 4;
             Label made = Row(c, t == 0 ? "Pulses made this run" : t < 3 ? $"{unit} you hold" : $"{unit} earned so far", out _), pays = Row(c, "Pays", out _), hold = Row(c, $"Your {p.currency}", out _), next = Row(c, "", out Label nextName), income = Row(c, "Income multiplier", out _);
-            Label why = Ui.Text(c, t == 0 ? $"{Gate(p.gate)} pulses pay 1. Ten times the pulses pay about double. Spent pulses count too." : $"{Gate(p.gate)} {unit} pay 1. More at once pays more, but not in proportion.", "small wrap"); why.style.marginTop = 4; why.style.marginBottom = 8;
+            Label why = Ui.Text(c, t == 0 ? $"{Gate(p.gate)} pulses pay 1. Ten times the pulses pay about double. Spent pulses count too." : $"{Gate(p.gate)} {unit} pay 1. Income can dip at first, because this spends all your {unit}, but everything you earn after counts for more.", "small wrap"); why.style.marginTop = 4; why.style.marginBottom = 8;
             var slide = new SlideKey(c, () => { if (_s.Prestige(t)) { _dirty = true; Refresh(); } });
             _live.Add(() =>
             {
