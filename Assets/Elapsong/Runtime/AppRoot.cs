@@ -65,6 +65,7 @@ namespace Elapsong
             Stage.Rig.Frame(_window, _tilt, 1, Time.time);
             bool meter = Session.S.Has(UnlockFlag.Meter); if (meter) _meterSlide = Mathf.MoveTowards(_meterSlide, 1, dt * 2); Stage.ShowMeter(meter, 1 - Mathf.Pow(1 - _meterSlide, 3));
             _keyGlow *= Mathf.Exp(-dt * 7);
+            if (_landIn > 0 && (_landIn -= dt) <= 0) Haptics.Play(HapticKind.Thump, 1);
             Stage.Pose(Session.Beat, Session.S, Session.B, (float)Session.Eco.Health, dt, Session.Eco.StreakLevel, _keyGlow);
             Stage.Pulses.Set(Math.Floor(Session.S.Pulses + 1e-6), dt, false); Stage.Bpm.Set(Session.Eco.Bpm, dt, false);
             Interface.Tick(dt);
@@ -121,7 +122,7 @@ namespace Elapsong
             if (r.Count >= 2 && r.Count < big) Haptics.Play(HapticKind.Tick, .5f);
             if (r.Count < big) return;
             float strength = _dim ? .35f : Mathf.Min(1.6f, .75f + .25f * (r.Count - 2));
-            if (Host - _lastFlash >= 1 || Device != null) { _lastFlash = (float)Host; Stage.Celebrate(strength, r.Count >= 5 && !_dim ? 1 : 0); }
+            if (_landIn <= 0 && (Host - _lastFlash >= 1 || Device != null)) { _lastFlash = (float)Host; Stage.Celebrate(strength, r.Count >= 5 && !_dim ? 1 : 0); }
             Stage.Waterfall.Align(1);
             Haptics.Play(r.Count >= 6 ? HapticKind.Grand : r.Count >= 4 ? HapticKind.Swell : HapticKind.Thump, 1);
             Interface.Badge($"{EventNames.Of(r.Count).ToUpperInvariant()} ×{Format.Number(b.eventMultiplier[r.Count])}", "+" + Format.Number(r.Payout), 1.8f);
@@ -131,9 +132,11 @@ namespace Elapsong
 
         void Prestiged(int tier, GhostReel reel)
         {
-            Stage.Dial.Sync(Session.S, Session.B, false); Stage.Celebrate(_dim ? .4f : 1.5f, _dim ? 0 : 1); Haptics.Play(HapticKind.Grand, 1); Save();
+            _landIn = Stage.Bounce(_dim ? .4f : 1.5f, _dim ? 0 : 1, _reduceMotion); Stage.Dial.Sync(Session.S, Session.B, false); Haptics.Play(HapticKind.Grand, 1); Save();
             Interface.Badge(tier == 0 ? $"REEL {reel.Number:00}" : Session.B.tiers[tier].name.ToUpperInvariant(), _pendingGrant != null ? _pendingGrant.Name + " unlocked" : "Archived", 3); _pendingGrant = null;
         }
+
+        float _landIn = -1;
 
         void RenderReels()
         {

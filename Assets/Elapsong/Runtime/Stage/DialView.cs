@@ -13,11 +13,12 @@ namespace Elapsong
 
         sealed class Reel
         {
-            public int Index, Prime; public GameObject Go; public Material Mat; public Mesh Mesh; public float R0, R1, Drop = 1, Lamp, Eye1, Eye2; public float BuiltR0 = -1, BuiltR1 = -1;
+            public int Index, Prime; public GameObject Go; public Material Mat; public Mesh Mesh; public float R0, R1, Drop = 1, Lamp, Eye1, Eye2; public float BuiltR0 = -1, BuiltR1 = -1; public int Echoes; public bool Unwinds; public float From0, From1, Wait;
         }
 
         Materials _materials;
-        readonly List<Reel> _reels = new List<Reel>();
+        readonly List<Reel> _reels = new List<Reel>(), _leaving = new List<Reel>(); float _wind = -1, _windEnd;
+        const float Stagger = .075f, Travel = .62f;
         static readonly int Radii = Shader.PropertyToID("_Radii"), Beats = Shader.PropertyToID("_Beats"), Lamp = Shader.PropertyToID("_Lamp"), Needle = Shader.PropertyToID("_StudioNeedle");
         public float Radius { get; private set; } = 1;
 
@@ -102,16 +103,26 @@ namespace Elapsong
             Shader.SetGlobalVector(Needle, new Vector4(transform.localPosition.x, transform.localPosition.y, Radius, 0));
         }
 
-        /// <summary>Makes the reels match what is owned. New ones drop onto the spindle while the others make room.</summary>
+        /// <summary>The run is over: every reel spins back and winds in under the hub, innermost first. Returns the seconds until fresh tape drops in.</summary>
+        public float WindIn()
+        {
+            foreach (Reel r in _leaving) Remove(r); _leaving.Clear();
+            for (int i = 0; i < _reels.Count; i++) { Reel r = _reels[i]; r.From0 = r.R0; r.From1 = r.R1; r.Wait = .18f + i * Stagger; r.Drop = 0; _leaving.Add(r); }
+            _reels.Clear(); _wind = 0; return _windEnd = .18f + Mathf.Max(0, _leaving.Count - 1) * Stagger + Travel;
+        }
+        static void Remove(Reel r) { Kill(r.Go); Kill(r.Mat); Kill(r.Mesh); }
+
+        /// <summary>Makes the reels match what is owned. New ones rise out of the deck, clear of the needle, while the others make room.</summary>
         public void Sync(GameState s, Balance b, bool instant)
         {
             for (int i = _reels.Count - 1; i >= 0; i--)
-                if (!s.Rings[_reels[i].Index].Owned) { Kill(_reels[i].Go); Kill(_reels[i].Mat); Kill(_reels[i].Mesh); _reels.RemoveAt(i); }
+                if (!s.Rings[_reels[i].Index].Owned) { Remove(_reels[i]); _reels.RemoveAt(i); }
             for (int i = 0; i < s.Rings.Length; i++)
             {
                 if (!s.Rings[i].Owned || _reels.Exists(r => r.Index == i)) continue;
                 var mat = _materials.Ring();
-                var reel = new Reel { Index = i, Prime = b.rings[i].prime, Mat = mat, Mesh = new Mesh(), Drop = instant ? 0 : 1 };
+                var reel = new Reel { Lamp = instant ? 0 : 1, Index = i, Prime = b.rings[i].prime, Mat = mat, Mesh = new Mesh(), Drop = instant ? 0 : _wind >= 0 ? 1 + Mathf.Max(0, _windEnd - _wind - .12f) / .55f : 1 };
+                if (!instant && _wind >= 0) { reel.Unwinds = true; reel.R0 = .085f; reel.R1 = .195f; }
                 reel.Go = Part("Ring " + reel.Prime, reel.Mesh, mat); _reels.Add(reel);
             }
             _reels.Sort((x, y) => x.Index.CompareTo(y.Index));
@@ -126,7 +137,7 @@ namespace Elapsong
             float ease = 1 - Mathf.Exp(-dt * 7);
             for (int i = 0; i < _reels.Count; i++)
             {
-                Reel r = _reels[i];
+                Reel r = _reels[i]; if (r.Unwinds && r.Drop > 1) { r.Drop -= dt / .55f; continue; }
                 float r0 = Inner + pitch * i + gap * .5f, r1 = r0 + pitch - gap;
                 bool fresh = r.R1 == 0;
                 r.R0 = fresh ? r0 : Mathf.Lerp(r.R0, r0, ease); r.R1 = fresh ? r1 : Mathf.Lerp(r.R1, r1, ease);
@@ -149,22 +160,44 @@ namespace Elapsong
 
         public void Pose(double beat, GameState s, Balance b, float dt)
         {
-            Step(dt);
+            Step(dt); Wind(dt);
             float decay = Mathf.Exp(-dt * 6.5f);
             foreach (Reel r in _reels)
             {
+                bool waiting = r.Drop > 1; if (r.Go.activeSelf == waiting) r.Go.SetActive(!waiting); r.Echoes = s.Rings[r.Index].Echoes;
+                Dress(r, beat, 0, b, s.Rings[r.Index].Muted, decay);
+            }
+            float back = _wind < 0 ? 0 : _wind / _windEnd; back = back * back * (1.6f - .6f * back) * 540;
+            foreach (Reel r in _leaving) Dress(r, beat, back / (1 + r.Index * .22f), b, false, decay);
+        }
+
+        void Wind(float dt)
+        {
+            if (_wind < 0) return; _wind += dt;
+            for (int i = _leaving.Count - 1; i >= 0; i--)
+            {
+                Reel r = _leaving[i]; float u = Mathf.Clamp01((_wind - r.Wait) / Travel); u = u * u * (2.2f - 1.2f * u);
+                if (u >= 1) { Remove(r); _leaving.RemoveAt(i); continue; }
+                r.R0 = Mathf.Lerp(r.From0, .085f, u); r.R1 = Mathf.Lerp(r.From1, .195f, u); if (u > 0) Rebuild(r);
+            }
+            if (_wind >= _windEnd && _leaving.Count == 0) _wind = -1;
+        }
+
+        void Dress(Reel r, double beat, float turned, Balance b, bool muted, float decay)
+        {
+            {
                 double phase = beat / r.Prime; phase -= System.Math.Floor(phase);
-                float drop = r.Drop * r.Drop * r.Drop;
-                r.Go.transform.localRotation = Quaternion.Euler(0, 0, (float)(-360 * phase));
-                r.Go.transform.localPosition = new Vector3(0, 0, -RingBase - drop * 1.2f);
+                float drop = r.Unwinds ? 0 : Mathf.Min(1, r.Drop); drop *= drop * drop;
+                r.Go.transform.localRotation = Quaternion.Euler(0, 0, (float)(-360 * phase) + turned);
+                r.Go.transform.localPosition = new Vector3(0, 0, -RingBase + drop * .085f);
                 r.Lamp *= decay; r.Eye1 *= decay; r.Eye2 *= decay;
                 float mid = (r.R0 + r.R1) * .5f, half = (r.R1 - r.R0) * .5f;
                 float spoke = Mathf.Min(mid * Mathf.PI / r.Prime * .46f, half * .62f);
-                RingSpec spec = b.rings[r.Index]; RingState st = s.Rings[r.Index];
+                RingSpec spec = b.rings[r.Index];
                 bool legible = Mathf.Min(half * .50f, spoke * .95f) * 1.4f * Radius * StageRig.Unit > 5; // points
                 r.Mat.SetVector(Radii, new Vector4(r.R0, r.R1, spoke, legible ? r.Index : -1));
-                r.Mat.SetVector(Beats, new Vector4(r.Prime, spec.echo1Beat, spec.echo2Beat, st.Echoes));
-                float idle = st.Muted ? .10f : .55f, peak = st.Muted ? .3f : 2.4f;
+                r.Mat.SetVector(Beats, new Vector4(r.Prime, spec.echo1Beat, spec.echo2Beat, r.Echoes));
+                float idle = muted ? .10f : .55f, peak = muted ? .3f : 2.4f;
                 r.Mat.SetVector(Lamp, new Vector4(idle + peak * r.Lamp, idle * .75f + peak * .7f * r.Eye1, idle * .75f + peak * .7f * r.Eye2, 1));
             }
         }

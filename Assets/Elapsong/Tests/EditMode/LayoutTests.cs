@@ -45,6 +45,12 @@ namespace Elapsong.Tests
             Assert.GreaterOrEqual(phone.Dial.W, 320); Assert.Greater(phone.Waterfall.H, 80);
             Layout pad = LayoutSolver.Solve(new LayoutInput { Width = 1376, Height = 1032, SafeTop = 24, SafeBottom = 20, DrawerHeight = -1, Detent = Detent.Half, ShowWaterfall = true, ShowConsole = true });
             Assert.GreaterOrEqual(pad.Dial.W, 560); Assert.Greater(pad.Waterfall.H, 180);
+            foreach (var (w, h) in new[] { (744, 1133), (820, 1180), (834, 1194), (834, 1210), (1024, 1366), (1032, 1376) })
+                foreach (int top in new[] { 0, 24 })
+                {
+                    Layout tall = LayoutSolver.Solve(new LayoutInput { Width = w, Height = h, SafeTop = top, SafeBottom = 20, DrawerHeight = -1, Detent = Detent.Half, ShowWaterfall = true, ShowConsole = true });
+                    Assert.Greater(tall.Waterfall.H, 80, $"{w}x{h} has no waterfall"); Assert.GreaterOrEqual(tall.Dial.W, 400, $"{w}x{h} dial");
+                }
         }
     }
 }

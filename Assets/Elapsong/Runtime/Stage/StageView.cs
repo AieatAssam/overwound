@@ -30,7 +30,7 @@ namespace Elapsong
         Transform _deck; Box _fall; Layout _layout; Vector2 _window;
         float _age = 9, _strength, _rays, _needle = 1, _needleV, _press;
         static readonly int Align = Shader.PropertyToID("_StudioAlign"), State = Shader.PropertyToID("_State"), Value = Shader.PropertyToID("_Value"), Emission = Shader.PropertyToID("_Emission");
-        static readonly Color Cyan = new Color(.35f, 2.0f, 2.2f);
+        static readonly Color Cyan = new Color(.35f, 2.0f, 2.2f), Coral = new Color(2.3f, .72f, .38f);
 
         public void Init(Camera cam, StageAssets assets)
         {
@@ -151,7 +151,14 @@ namespace Elapsong
         }
 
         /// <summary>Starts the light of an alignment. Strength 1 is an ordinary Triad.</summary>
-        public void Celebrate(float strength, float rays) { _age = 0; _strength = strength; _rays = rays; }
+        public void Celebrate(float strength, float rays) { _age = 0; _strength = strength; _rays = rays; Tint(Cyan); }
+        /// <summary>Winds the finished run in, then answers with a coral wave as fresh tape lands. Cyan stays reserved for alignments.</summary>
+        public float Bounce(float strength, float rays, bool still)
+        {
+            float wait = still ? 0 : Dial.WindIn(); _age = -wait - (still ? 0 : .30f); _strength = strength; _rays = rays; Tint(Coral); return -_age;
+        }
+        void Tint(Color c) { _light = c; _glow.SetColor("_Color", c); }
+        Color _light = Cyan;
         /// <summary>A lamp is under the needle: the key collar answers, which shows when to tap.</summary>
         public void Pulse() => _pulse = 1;
         public void PressKey(bool down) => _press = down ? 1 : Mathf.Min(_press, .99f);
@@ -162,8 +169,8 @@ namespace Elapsong
             if (_layout.Waterfall.W > 0) { Vector3 c = StageRig.At(_fall.Cx, _fall.Cy); Waterfall.Pose(new Vector2(c.x, c.y), new Vector2(_fall.W - 6, _fall.H - 6) / 200, dt); }
 
             _age += dt; float k = _strength * Mathf.Exp(-Mathf.Max(0, _age - .05f) * 5.5f) * Mathf.Clamp01(_age * 20);
-            Shader.SetGlobalVector(Align, new Vector4(Cyan.r, Cyan.g, Cyan.b, k * 1.1f));
-            _glow.SetVector(State, new Vector4(_age, _age < 3 ? _strength : 0, _rays, 1.9f)); _glowQuad.SetActive(_layout.Dial.W > 0 && _age < 3 && _strength > 0);
+            Shader.SetGlobalVector(Align, new Vector4(_light.r, _light.g, _light.b, k * 1.1f));
+            _glow.SetVector(State, new Vector4(Mathf.Max(0, _age), _age < 3 ? _strength : 0, _rays, 1.9f)); _glowQuad.SetActive(_layout.Dial.W > 0 && _age >= 0 && _age < 3 && _strength > 0);
 
             // The meter movement is a damped spring with a little overshoot, like the real thing.
             for (float left = Mathf.Min(dt, .1f); left > 0; left -= .008f) { float st = Mathf.Min(left, .008f); _needleV += ((health - _needle) * 110 - _needleV * 13) * st; _needle += _needleV * st; }

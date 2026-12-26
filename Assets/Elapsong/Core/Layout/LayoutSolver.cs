@@ -91,11 +91,11 @@ namespace Elapsong.Core
             float widest = regular ? w - 96 : mini ? w - 16 : w * .85f;
             float d = Math.Min(Math.Min(widest, room - shelf - (regular ? 14 : 0)), MaxDial);
             float rest = room - shelf - d;
-            float minFall = regular ? 150 : 84;
+            float minFall = regular ? 140 : 84;
             if (i.ShowWaterfall && !mini && rest < minFall)
             {
                 float smaller = room - shelf - minFall;
-                if (smaller >= Math.Max(MinDial, d * (regular ? .78f : .86f))) { d = smaller; rest = minFall; }
+                if (smaller >= Math.Max(MinDial, d * (regular ? .72f : .86f))) { d = smaller; rest = minFall; }
             }
             if (d < 120) { o.Dial = default; o.Shelf = default; d = 0; }
             else

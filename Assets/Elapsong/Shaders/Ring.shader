@@ -126,7 +126,7 @@ Shader "Elapsong/Ring"
                 core *= face; glow *= face; seat *= face;
 
                 // Engraved numeral on the spoke half way round.
-                float2 qn = AtBeat(p, floor(_Beats.x * .5) + (_Beats.x == 5 ? 1 : 0)) * -1;
+                float2 qn = AtBeat(p, floor(_Beats.x * .5) + (_Beats.x == 5 ? 1 : 0)); // upright as it passes the needle
                 float nh = min(half1 * .50, _Radii.z * .95);
                 float2 nuv = qn / nh * .5 + .5;
                 float ink = 0, lip = 0;
