@@ -10,7 +10,7 @@ namespace Elapsong
     /// <summary>Printed labels, console and sheets. Everything is placed in points from the same <see cref="Layout"/> the 3D machine uses.</summary>
     public sealed class GameUi
     {
-        readonly Session _s; readonly VisualElement _root, _hud, _shelf, _console, _tabs, _bar, _grab, _modal; readonly ScrollView _list;
+        readonly Session _s; readonly VisualElement _root, _hud, _shelf, _console, _tabs, _bar, _grab, _modal, _brand; readonly ScrollView _list;
         readonly Label _pulses, _rate, _bpm, _tape, _tapLabel; readonly VisualElement _badge; readonly Label _badgeTop, _badgeSub; readonly Key _gear, _crate, _amount; readonly VisualElement _tap;
         readonly VisualElement[] _tabKeys = new VisualElement[3]; int _tab, _buy; Layout _l; float _slow, _badgeUntil; VisualElement _sheet; Action _sheetRefresh;
         readonly Font _regular, _bold; bool _dirty = true; int _shape = -1;
@@ -34,6 +34,7 @@ namespace Elapsong
             _console = Ui.Box(root, "abs"); _console.pickingMode = PickingMode.Position;
             _grab = new VisualElement(); _grab.Add(_console, "abs"); var pill = Ui.Box(_grab, "pill abs"); pill.style.left = Length.Percent(50); pill.style.marginLeft = -20; pill.style.top = 7;
             _bar = Ui.Box(_console, "row abs"); _tabs = Ui.Box(_bar, "row grow");
+            _brand = Ui.Box(_bar, "grow"); var bt = Ui.Text(_brand, "ELAPSONG", "print"); bt.style.fontSize = 21; bt.style.letterSpacing = 9; Ui.Text(_brand, "POLYRHYTHM RECORDER", "tiny").style.fontSize = 11;
             string[] names = { "RINGS", "TAPE", "REEL" };
             for (int i = 0; i < 3; i++) { int t = i; var b = new Button(() => Select(t)) { text = "" }; b.RemoveFromClassList("unity-button"); b.Add(_tabs, "tab"); Ui.Text(b, names[i]); _tabKeys[i] = b; }
             _amount = new Key(_bar, "×1", () => { _buy = (_buy + 1) % 3; _amount.Main.Set(_buy == 0 ? "×1" : _buy == 1 ? "×10" : "MAX"); Refresh(); }) { tooltip = "Levels per purchase" }; _amount.style.width = 52; _amount.style.height = 52; _amount.style.paddingLeft = _amount.style.paddingRight = 2; _amount.Main.style.fontSize = 15;
@@ -42,6 +43,7 @@ namespace Elapsong
 
             _tap = new VisualElement { focusable = true, tooltip = "Tap in time" }; _tap.Add(root, "abs"); _tapLabel = Ui.Text(_tap, "TAP", "fill center"); _tapLabel.style.color = new Color(.17f, .10f, .05f); _tapLabel.style.letterSpacing = 3; _tapLabel.style.textShadow = new TextShadow { offset = new Vector2(0, 1), color = new Color(1, .95f, .82f, .6f) };
             _tap.RegisterCallback<PointerDownEvent>(e => { _tap.CapturePointer(e.pointerId); OnTap(true); }); _tap.RegisterCallback<PointerUpEvent>(e => { _tap.ReleasePointer(e.pointerId); OnTap(false); }); _tap.RegisterCallback<PointerCancelEvent>(e => OnTap(false));
+            _reader = new ScreenReader(root, () => $"{Format.Number(_s.S.Pulses)} pulses, {Format.Number(_s.Eco.PulsesPerSecond)} a second, {_s.Eco.Bpm:0} beats a minute, tape {_s.Eco.Health * 100:0} percent", () => { OnTap(true); OnTap(false); });
             _modal = Ui.Box(root, "fill scrim"); _modal.Show(false); _modal.pickingMode = PickingMode.Position; _modal.RegisterCallback<PointerDownEvent>(e => { if (e.target == _modal) CloseSheet(); });
         }
 
@@ -74,7 +76,7 @@ namespace Elapsong
             _gear.At(right - k + 4, y, k, k); _crate.At(right - k * 2 + 2, y, k, k);
             float bw = Mathf.Min(190, sh.W - 200); float mid = sh.X + sh.W / 2;
             if (sh.W > 0 && l.Class == LayoutClass.Compact) { float a = meter.Right + 6, b = right - k * 2 - 2; mid = (a + b) / 2; bw = b - a; if (!_s.S.Has(UnlockFlag.Meter)) { mid = window.x / 2; bw = 206; } }
-            _badge.At(mid - bw / 2, sh.Bottom - 48, bw, 45);
+            _narrow = bw < 150; _badge.At(mid - bw / 2, sh.Bottom - 48, bw, 45);
 
             Box c = l.Console; _console.At(c.X, c.Y, c.W, window.y - c.Y);
             float m = 14, top = l.ConsoleIsPanel ? 14 : 20; bool tapHere = l.Tap.Cy > c.Y && l.Tap.Cx > c.X && l.Tap.Cx < c.Right && l.Tap.Y < c.Y + 40;
@@ -86,9 +88,9 @@ namespace Elapsong
             if (_sheet != null) PlaceSheet(window, l);
             _window = window; _root.EnableInClassList("large", window.x >= 700 && window.y >= 700);
         }
-        Vector2 _window;
+        readonly ScreenReader _reader; Vector2 _window; bool _narrow;
 
-        public void ShowConsole(bool on, bool tabs) { _console.Show(on); _tabs.Show(tabs); _amount.Show(on && _tab == 0 && _s.S.LifetimePulses > 3000); }
+        public void ShowConsole(bool on, bool tabs) { _console.Show(on); _tabs.Show(tabs); _brand.Show(!tabs); _amount.Show(on && _tab == 0 && _s.S.LifetimePulses > 3000); }
 
         // ---- badge ----
         public void Badge(string top, string sub, float seconds) { _badgeTop.Set(top); _badgeSub.Set(sub); _badgeSub.Show(!string.IsNullOrEmpty(sub)); _badgeUntil = Time.time + seconds; _badge.Show(true); }
@@ -96,6 +98,7 @@ namespace Elapsong
         // ---- refresh ----
         public void Tick(float dt)
         {
+            _reader.Tick(dt, _root.panel.scaledPixelsPerPoint, _sheet, _tap);
             _slow -= dt; if (_slow > 0) return; _slow = .1f;
             GameState g = _s.S; Economy e = _s.Eco;
             _rate.Set("+" + Format.Number(e.PulsesPerSecond) + " / s"); _tape.Set(g.Has(UnlockFlag.Meter) ? $"TAPE {Mathf.RoundToInt((float)e.Health * 100)}%" : "");
@@ -103,7 +106,7 @@ namespace Elapsong
             if (Time.time > _badgeUntil)
             {
                 bool soon = _s.Next.Any && _s.Next.Count >= Math.Max(3, _s.Big) && _s.Next.Beat - g.LastPaidBeat <= _s.B.telegraphBeats;
-                if (soon) { _badge.Show(true); _badgeTop.Set($"{EventNames.Of(_s.Next.Count).ToUpperInvariant()} IN {_s.Next.Beat - g.LastPaidBeat}"); _badgeSub.Set("Tap on the beat for +25%"); _badgeSub.Show(true); }
+                if (soon) { _badge.Show(true); _badgeTop.Set($"{EventNames.Of(_s.Next.Count).ToUpperInvariant()} IN {_s.Next.Beat - g.LastPaidBeat}"); _badgeSub.Set(_narrow ? "Tap: +25%" : "Tap on the beat for +25%"); _badgeSub.Show(true); }
                 else if (!g.FirstTapUsed) { _badge.Show(true); _badgeTop.Set("TAP IN TIME"); _badgeSub.Set("as a lamp meets the needle"); _badgeSub.Show(true); }
                 else _badge.Show(false);
             }

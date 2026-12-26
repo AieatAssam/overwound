@@ -66,7 +66,7 @@ namespace Elapsong
             bool meter = Session.S.Has(UnlockFlag.Meter); if (meter) _meterSlide = Mathf.MoveTowards(_meterSlide, 1, dt * 2); Stage.ShowMeter(meter, 1 - Mathf.Pow(1 - _meterSlide, 3));
             _keyGlow *= Mathf.Exp(-dt * 7);
             Stage.Pose(Session.Beat, Session.S, Session.B, (float)Session.Eco.Health, dt, Session.Eco.StreakLevel, _keyGlow);
-            Stage.Pulses.Set(Session.S.Pulses, dt, false); Stage.Bpm.Set(Session.Eco.Bpm, dt, false);
+            Stage.Pulses.Set(Math.Floor(Session.S.Pulses + 1e-6), dt, false); Stage.Bpm.Set(Session.Eco.Bpm, dt, false);
             Interface.Tick(dt);
             _saveIn -= dt; if (_saveIn <= 0) Save();
         }
@@ -82,7 +82,7 @@ namespace Elapsong
             Layout rest = LayoutSolver.Solve(i); float want = i.Detent == Detent.Peek ? rest.DrawerPeek : i.Detent == Detent.Half ? rest.DrawerHalf : rest.DrawerFull;
             if (_drawer < 0 || !_placed || rest.ConsoleIsPanel) _drawer = want;
             else if (!_dragging && _drawer != want) { float dt = Mathf.Min(Dt, .05f); _drawer = Mathf.SmoothDamp(_drawer, want, ref _drawerV, .11f, 9999, dt); if (Mathf.Abs(_drawer - want) < .3f) { _drawer = want; _drawerV = 0; } }
-            int key = HashCode.Combine(px, scale, i.SafeTop + i.SafeBottom * 7 + i.SafeLeft * 31, _drawer, HashCode.Combine(console, i.ShowWaterfall, i.LeftHanded, s.Has(UnlockFlag.Meter)));
+            int key = HashCode.Combine(px, scale, i.SafeTop + i.SafeBottom * 7 + i.SafeLeft * 31, _drawer, HashCode.Combine(console, i.ShowWaterfall, i.LeftHanded, s.Has(UnlockFlag.Meter), s.Has(UnlockFlag.Tabs)));
             if (!force && _placed && key == _layoutKey) return;
             _layoutKey = key; _placed = true; _scale = scale; _window = new Vector2(i.Width, i.Height); _panel.scaleMode = PanelScaleMode.ConstantPixelSize; _panel.scale = scale;
             i.DrawerHeight = _drawer; Layout = LayoutSolver.Solve(i);

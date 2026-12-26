@@ -38,6 +38,7 @@ namespace Elapsong
             RegisterCallback<PointerCancelEvent>(e => _repeat?.Pause()); RegisterCallback<PointerCaptureOutEvent>(e => _repeat?.Pause());
         }
         void Fire() => _act();
+        public void Press() => _act();
         public void Look(bool amber, bool enabled) { EnableInClassList("amber", amber && enabled); EnableInClassList("off", amber && !enabled); }
     }
 
@@ -62,6 +63,7 @@ namespace Elapsong
     sealed class Switch : VisualElement
     {
         bool _value;
+        public bool Value => _value;
         public Switch(VisualElement parent, bool value, Action<bool> changed)
         {
             this.Add(parent, "toggle groove"); focusable = true; Ui.Box(this, "toggle-lamp"); Ui.Box(this, "toggle-knob"); Set(value);

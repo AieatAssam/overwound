@@ -35,7 +35,7 @@ namespace Elapsong
             Material champagne = m.Make(Finish.Champagne), black = m.Make(Finish.Black), brass = m.Make(Finish.Brass), tape = m.Make(Finish.Tape), steel = m.Make(Finish.Steel);
 
             Part("Bezel", k.Lathe(new[] { new P(.930f, .020f, .5f), new P(.930f, .074f), new P(.945f, .092f), new P(.984f, .092f), new P(1, .072f), new P(1, 0, .5f) }, 256, .005f).Build("Bezel"), champagne);
-            Part("Tape pack", k.Lathe(new[] { new P(0, .004f, .8f), new P(.55f, .004f, .8f), new P(.872f, .004f, .45f) }, 128, 0).Build("Pack"), tape);
+            Part("Tape pack", k.Lathe(new[] { new P(0, .004f, .8f), new P(.55f, .004f, .8f), new P(.90f, .004f, .45f) }, 256, 0).Build("Pack"), tape);
             Part("Scale", k.Lathe(new[] { new P(.872f, .004f, .4f), new P(.872f, .030f, .9f), new P(.931f, .030f, .55f) }, 256, .004f).Build("Scale"), black);
 
             for (int i = 0; i < 60; i++)

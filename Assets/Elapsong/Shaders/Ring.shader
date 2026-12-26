@@ -90,7 +90,7 @@ Shader "Elapsong/Ring"
 
                 float bevel = min(half1 * .12, .011);
                 float d = Window(p);
-                float open = 0;
+                float open = 0, rimCap = 0;
                 if (_WindowDepth > .01)
                 {
                     float2 e = float2(px, 0);
@@ -98,7 +98,8 @@ Shader "Elapsong/Ring"
                     float2 dir = grad / max(length(grad), 1e-5); // away from the window
                     float2 dirW = normalize(TransformObjectToWorldDir(float3(dir, 0), false).xy + 1e-6);
                     float onBevel = saturate(1 - d / bevel) * step(0, d) * face * _WindowDepth;
-                    s.N = normalize(s.N + float3(-dirW, 0) * onBevel * 1.1);
+                    s.N = normalize(s.N + float3(-dirW, 0) * onBevel * .85);
+                    s.rough = saturate(s.rough + onBevel * .22); rimCap = saturate(1.4 - d / bevel) * step(-px, d) * face;
                     s.spread *= 1 - onBevel * .8;
                     open = saturate(.5 - d / px) * face * _WindowDepth;
                 }
@@ -144,7 +145,9 @@ Shader "Elapsong/Ring"
 
                 s.base = lerp(s.base, float3(.02, .016, .012), seat); s.metallic = lerp(1, .3, seat);
                 s.emission = (_LampColor.rgb * core + float3(1.2, .75, .28) * core * core * .35) * _Lamp.w + _LampColor.rgb * _BaseColor.rgb * glow * .16 * (1 - seat) * _Lamp.w;
-                float3 col = LightSurface(s, shadow);
+                float3 lamp = s.emission; s.emission = 0;
+                // A hairline edge brighter than the display would break into dashes, so its light is limited before antialiasing.
+                float3 col = min(LightSurface(s, shadow), lerp(24, .62, rimCap)) + lamp;
 
                 if (open > 0)
                 {

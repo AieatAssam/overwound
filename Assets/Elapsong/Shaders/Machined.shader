@@ -34,8 +34,8 @@ Shader "Elapsong/Machined"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma shader_feature_local _GRAIN_NONE _GRAIN_TURNED _GRAIN_BRUSHED
-            #pragma shader_feature_local _WOOD
+            #pragma multi_compile_local_fragment _GRAIN_NONE _GRAIN_TURNED _GRAIN_BRUSHED
+            #pragma multi_compile_local_fragment _ _WOOD
             #include "Surface.hlsl"
 
             CBUFFER_START(UnityPerMaterial)

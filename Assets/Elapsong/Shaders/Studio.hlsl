@@ -28,14 +28,18 @@ float SoftboxHit(Softbox b, float3 p, float3 r, float rough)
     return t > 0 ? k.x * k.y * keep.x * keep.y : 0;
 }
 
+// The lights stand further off, and grow, for a larger window, so a tablet gets the same picture as a phone.
+float StudioScale() { return max(1, max(_StudioCentre.z, _StudioCentre.w) / 4.37); }
+
 Softbox KeyBox()
 {
     Softbox b;
     float2 s = _StudioTilt.xy;
     b.c = float3(_StudioCentre.x - 3.6 + s.x * 2.4, _StudioCentre.y + 5.6 + s.y * 2.4, -7.5);
+    b.c = float3(_StudioCentre.xy, 0) + (b.c - float3(_StudioCentre.xy, 0)) * StudioScale();
     b.n = normalize(b.c - float3(_StudioCentre.xy, 0));
     b.u = normalize(cross(float3(0, 1, 0), b.n)); b.v = cross(b.n, b.u);
-    b.half2 = float2(2.3, 1.5); b.col = float3(1.0, 0.93, 0.84) * 9.5; b.edge = 0.35;
+    b.half2 = float2(2.3, 1.5) * StudioScale(); b.col = float3(1.0, 0.93, 0.84) * 9.5; b.edge = 0.35;
     return b;
 }
 
@@ -44,9 +48,10 @@ Softbox StripBox()
     Softbox b;
     float2 s = _StudioTilt.xy;
     b.c = float3(_StudioCentre.x + 6.6 + s.x * 2.0, _StudioCentre.y - 0.6 + s.y * 2.0, -5.5);
+    b.c = float3(_StudioCentre.xy, 0) + (b.c - float3(_StudioCentre.xy, 0)) * StudioScale();
     b.n = normalize(b.c - float3(_StudioCentre.xy, 0));
     b.u = normalize(cross(float3(0, 1, 0), b.n)); b.v = cross(b.n, b.u);
-    b.half2 = float2(0.55, 4.2); b.col = float3(0.72, 0.82, 1.0) * 3.4; b.edge = 0.2;
+    b.half2 = float2(0.55, 4.2) * StudioScale(); b.col = float3(0.72, 0.82, 1.0) * 3.4; b.edge = 0.2;
     return b;
 }
 
@@ -54,9 +59,10 @@ Softbox OverheadBox()
 {
     Softbox b;
     b.c = float3(_StudioCentre.x + _StudioTilt.x, _StudioCentre.y + 10.5, -2.6);
+    b.c = float3(_StudioCentre.xy, 0) + (b.c - float3(_StudioCentre.xy, 0)) * StudioScale();
     b.n = normalize(b.c - float3(_StudioCentre.xy, 0));
     b.u = float3(1, 0, 0); b.v = normalize(cross(b.n, b.u));
-    b.half2 = float2(6.0, 0.9); b.col = float3(1.0, 0.95, 0.88) * 3.0; b.edge = 0.3;
+    b.half2 = float2(6.0, 0.9) * StudioScale(); b.col = float3(1.0, 0.95, 0.88) * 3.0; b.edge = 0.3;
     return b;
 }
 

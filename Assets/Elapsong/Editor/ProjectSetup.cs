@@ -69,6 +69,10 @@ namespace Elapsong.EditorTools
             PlayerSettings.companyName = "Aieat";
             PlayerSettings.productName = "Elapsong";
             PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.showUnityLogo = false; PlayerSettings.SplashScreen.backgroundColor = new Color(.09f, .075f, .06f);
+            PlayerSettings.iOS.SetiPhoneLaunchScreenType(iOSLaunchScreenType.ImageAndBackgroundConstant); PlayerSettings.iOS.SetiPadLaunchScreenType(iOSLaunchScreenType.ImageAndBackgroundConstant);
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Elapsong/Icon/icon.png");
+            if (icon) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.aieat.elapsong");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
