@@ -384,5 +384,13 @@ namespace Elapsong.Tests
             Assert.Less(c.LevelRms, 0.2 * peak, "the needle falls back");
             Assert.AreEqual(peak, c.PeakHold, 0.02 * peak, "the peak stays");
         }
+
+        [Test]
+        public void EveryVoiceIsAudibleInEveryKit([Values] DrumKit kit, [Values] VoiceKind kind, [Values] bool echo)
+        {
+            var v = new PercussionVoice(); v.Trigger(kind, echo, 1, Rate, 7, kit); double peak = 0;
+            for (int i = 0; i < Rate / 2; i++) peak = Math.Max(peak, Math.Abs(v.Next()));
+            Assert.That(Db(peak), Is.InRange(echo ? -26.0 : -20.0, 3.0), $"{kit} {kind}");
+        }
     }
 }

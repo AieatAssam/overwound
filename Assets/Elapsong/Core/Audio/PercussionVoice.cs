@@ -58,7 +58,8 @@ namespace Elapsong.Core
                 case DrumKit.Glass: // struck glass and stoneware: long, inharmonic, little noise
                     if (tonal) { f1 = Math.Max(f1, 220); f2 = f1 * 2.76; a1 *= 0.75f; a2 = 0.24f; t1 = Math.Max(0.30, t1 * 1.6); t2 = 0.12; sweep = 0; lp = 0.45 * fs; } noise *= 0.5f; break;
                 case DrumKit.Mellotron: // every note is itself a worn tape loop
-                    if (tonal) { f2 = f1 * 1.004; a2 = a1 * 0.7f; t1 = Math.Max(0.22, t1 * 1.35); t2 = t1; sweep = 0; } attack = 0.012; lp = Math.Min(lp, 2600); noise *= 0.7f; break;
+                    if (tonal) { f2 = f1 * 1.004; a2 = a1 * 0.7f; t1 = Math.Max(0.22, t1 * 1.35); t2 = t1; sweep = 0; } attack = 0.012; lp = Math.Min(lp, 2600); noise *= 0.7f;
+                    if (!tonal) { hp = echo ? 2400 : 1700; lp = 5200; noise *= 2.4f; noiseT = 0.13; attack = 0.006; } break; // a brush as an old tape would keep it: duller, not gone
             }
             double ny = 0.45 * fs;
             _p1 = 0; _p2 = 0;
