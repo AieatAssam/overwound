@@ -154,11 +154,18 @@ namespace Elapsong.Core
                 float ghost = ghosts != null ? ghosts.Next(_segment.SampleRate) * _reelsNow : 0;
                 _tape.Process(dry, room, ghost, out float l, out float r);
                 _volumeNow += (_volume - _volumeNow) * 0.002f;
-                l *= _volumeNow; r *= _volumeNow;
+                l = Loud(l * _volumeNow); r = Loud(r * _volumeNow);
                 int o = f * channels;
                 if (channels == 1) data[o] += (l + r) * 0.5f;
                 else { data[o] += l; data[o + 1] += r; }
             }
+        }
+
+        // Short percussion measures loud and sounds quiet, so the output is raised 6 dB; the tallest peaks round off instead of clipping.
+        static float Loud(float x)
+        {
+            x *= 2; float a = Math.Abs(x); if (a <= 0.6f) return x;
+            return Math.Sign(x) * (0.6f + 0.36f * (float)Math.Tanh((a - 0.6f) / 0.36f));
         }
 
         // How much of each voice reaches the room. The sub stays dry so the low end keeps its shape.
