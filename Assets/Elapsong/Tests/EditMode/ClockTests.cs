@@ -144,5 +144,14 @@ namespace Elapsong.Tests
             TestContext.WriteLine($"{kit}: peak {peak:F3}, rms {rms:F1} dB");
             Assert.Less(peak, .99f); Assert.That(rms, Is.InRange(-34, -9));
         }
+
+        [Test]
+        public void EveryTapSoundAnswersInTheSameBlock([Values] Elapsong.Core.TapSound sound)
+        {
+            var s = new Elapsong.Core.PolyrhythmSynth(48000, 90, 1); s.Send(Elapsong.Core.SynthCommand.Mix(0, 0)); var data = new float[512];
+            for (int k = 0; k < 40; k++) { System.Array.Clear(data, 0, 512); s.Render(data, 2, k * 256 / 48000.0, 48000); }
+            s.Send(Elapsong.Core.SynthCommand.Tap(sound, 20)); System.Array.Clear(data, 0, 512); s.Render(data, 2, 1, 48000);
+            float peak = 0; foreach (float x in data) peak = System.Math.Max(peak, System.Math.Abs(x)); Assert.Greater(peak, .3f); Assert.Less(peak, .99f);
+        }
     }
 }

@@ -105,6 +105,25 @@ namespace Elapsong.Tests
         }
 
         [Test]
+        public void AMistimedTapCostsPulsesAndTheStreakButNeverBeforeTheFirstGoodOne()
+        {
+            Economy e = New(1, 1, 1); e.S.Pulses = 1e6;
+            Assert.AreEqual(Economy.TapGrade.Miss, e.Tap(2.0, out double lost)); Assert.AreEqual(0, lost); Assert.AreEqual(1e6, e.S.Pulses);
+            Assert.AreEqual(Economy.TapGrade.Good, e.Tap(3.05, out _)); Assert.AreEqual(Economy.TapGrade.Ignored, e.Tap(3.08, out _), "one lamp, one tap");
+            Assert.IsTrue(e.Tap(5.0)); Assert.AreEqual(2, e.TapRun); double run = e.S.RunPulses;
+            Assert.AreEqual(Economy.TapGrade.Miss, e.Tap(5.5, out lost)); Assert.Greater(lost, 0); Assert.AreEqual(1e6 - lost, e.S.Pulses, 1e-6); Assert.AreEqual(0, e.StreakLevel); Assert.AreEqual(0, e.TapRun); Assert.AreEqual(run, e.S.RunPulses);
+            e.S.Pulses = 10; e.Tap(6.5, out lost); Assert.LessOrEqual(lost, 1.0001);
+            Assert.Less(e.Offset(4.7), 0); Assert.Greater(e.Offset(5.3), 0);
+        }
+
+        [Test]
+        public void KeepingTimeBeforeAnEventDoesNotSpendItsAttempt()
+        {
+            Economy e = New(1, 1, 1); Upcoming next = e.NextEvent(100, 3, 8); e.Announce(next);
+            Assert.AreEqual(Economy.SyncResult.None, e.TrySync(102.02, next, default, out _)); Assert.AreEqual(Economy.SyncResult.Hit, e.TrySync(105.02, next, default, out _));
+        }
+
+        [Test]
         public void LargeEffectsStayRare()
         {
             Economy e = New(1, 1, 1, 1, 1, 1);
