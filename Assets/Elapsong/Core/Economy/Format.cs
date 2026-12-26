@@ -33,7 +33,7 @@ namespace Elapsong.Core
         public static string Duration(double seconds)
         {
             var t = TimeSpan.FromSeconds(Math.Max(0, Math.Min(seconds, 1e8)));
-            if (t.TotalHours >= 1) return $"{(int)t.TotalHours} h {t.Minutes} min";
+            if (t.TotalHours >= 1) return t.Minutes == 0 ? $"{(int)t.TotalHours} h" : $"{(int)t.TotalHours} h {t.Minutes} min";
             return t.TotalMinutes >= 1 ? $"{t.Minutes} min" : $"{t.Seconds} s";
         }
     }

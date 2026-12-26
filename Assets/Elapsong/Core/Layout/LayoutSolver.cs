@@ -50,8 +50,11 @@ namespace Elapsong.Core
             return w >= 600 ? LayoutClass.Regular : LayoutClass.Compact;
         }
 
-        public static Layout Solve(in LayoutInput i)
+        public static Layout Solve(in LayoutInput asked)
         {
+            LayoutInput i = asked;
+            // With the status bar hidden a tablet reports no top inset, but its corners are still round.
+            if (i.Width >= 600 && i.Height >= 600) i.SafeTop = Math.Max(i.SafeTop, 14);
             float w = Math.Max(1, i.Width - i.SafeLeft - i.SafeRight), h = Math.Max(1, i.Height - i.SafeTop - i.SafeBottom);
             var o = new Layout { Class = Classify(w, h), Columns = 1 };
             float text = Math.Max(1, i.TextScale);

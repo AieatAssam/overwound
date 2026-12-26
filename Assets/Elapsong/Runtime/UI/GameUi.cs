@@ -39,7 +39,7 @@ namespace Elapsong
             for (int i = 0; i < 3; i++) { int t = i; var b = new Button(() => Select(t)) { text = "" }; b.RemoveFromClassList("unity-button"); b.Add(_tabs, "tab"); Ui.Text(b, names[i]); _tabKeys[i] = b; }
             _amount = new Key(_bar, "×1", () => { _buy = (_buy + 1) % 3; _amount.Main.Set(_buy == 0 ? "×1" : _buy == 1 ? "×10" : "MAX"); Refresh(); }) { tooltip = "Levels per purchase" }; _amount.style.width = 52; _amount.style.height = 52; _amount.style.paddingLeft = _amount.style.paddingRight = 2; _amount.Main.style.fontSize = 15;
             _list = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic }; _list.Add(_console, "abs");
-            _fade = Ui.Box(_console, "abs"); _fade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _fade.style.unityBackgroundImageTintColor = new Color(.075f, .064f, .054f);
+            _fade = Ui.Box(_console, "abs"); _fade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _ledge = Ui.Box(_fade, "abs"); _ledge.style.backgroundColor = new Color(1, .92f, .8f, .13f);
             _shade = Ui.Box(_console, "abs"); _shade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _shade.style.unityBackgroundImageTintColor = new Color(0, 0, 0, .75f);
             Drag(_grab); Drag(_bar);
 
@@ -86,12 +86,15 @@ namespace Elapsong
             _grab.Show(!l.ConsoleIsPanel); _grab.At(0, 0, c.W, 26); _bar.At(m + (left ? cut : 0), top + (tapHere ? (l.Tap.H - 52) / 2 - 4 : 0), c.W - m * 2 - cut, 52);
             float ly = top + (tapHere ? Mathf.Max(52, l.Tap.H) : 52) + (tapHere ? 16 : 10); float foot = l.ConsoleIsPanel && l.Tap.Cx > c.X && l.Tap.Cx < c.Right && !tapHere ? c.Bottom - l.Tap.Y + 8 : 0;
             _list.At(m, ly, c.W - m * 2, Mathf.Max(0, (l.ConsoleIsPanel ? c.H - foot : window.y - c.Y) - ly)); _list.contentContainer.style.paddingBottom = Mathf.Max(8, window.y - c.Bottom + 8);
-            _fade.At(m - 2, 0, c.W - m * 2 + 4, 28); _fade.style.top = ly + _list.style.height.value.value - 28; _shade.At(0, -26, c.W, 26); _shade.style.opacity = lift;
+            // where the TAP key sits below the list, the cards slide in under the plate that carries it
+            bool under = foot > 0; float end = ly + _list.style.height.value.value; _fade.At(under ? 0 : m - 2, end - 28, under ? window.x - c.X : c.W - m * 2 + 4, 28);
+            _fade.style.unityBackgroundImageTintColor = under ? new Color(0, 0, 0, .7f) : new Color(.075f, .064f, .054f); _ledge.At(0, 27, window.x - c.X, 1); _ledge.Show(under); _shade.At(0, -26, c.W, 26); _shade.style.opacity = lift;
             _tap.At(l.Tap.X, l.Tap.Y, l.Tap.W, l.Tap.H); _tapLabel.style.translate = new Translate(keyShift.x, keyShift.y); _tapLabel.style.fontSize = l.Tap.W * .235f;
             if (_sheet != null) PlaceSheet(window, l);
+            foreach (Button t in _tabKeys) t.style.maxWidth = l.ConsoleIsPanel ? StyleKeyword.None : StyleKeyword.Null;
             _window = window; _root.EnableInClassList("large", window.x >= 700 && window.y >= 700);
         }
-        readonly VisualElement _fade, _shade; readonly ScreenReader _reader; Vector2 _window; bool _narrow;
+        readonly VisualElement _fade, _ledge, _shade; readonly ScreenReader _reader; Vector2 _window; bool _narrow;
 
         public void ShowConsole(bool on, bool tabs) { _console.Show(on); _tabs.Show(tabs); _brand.Show(!tabs); _amount.Show(on && _tab == 0 && _s.S.LifetimePulses > 3000); }
 
@@ -150,7 +153,7 @@ namespace Elapsong
             _live.Add(() =>
             {
                 RingState r = _s.S.Rings[i]; Economy e = _s.Eco; badge.EnableInClassList("off", !r.Owned || r.Muted);
-                leds.Show(r.Owned); echo.Show(r.Owned && r.Echoes < 2 && (r.Echoes > 0 || _s.S.RunPulses > e.EchoCost(i) * .25)); 
+                leds.Show(r.Owned); echo.Show(r.Owned && _s.S.Has(UnlockFlag.BuyRing1) && r.Echoes < 2 && (r.Echoes > 0 || _s.S.RunPulses > e.EchoCost(i) * .25)); 
                 if (!r.Owned) { sub.Set(slim ? $"Every {p.prime}" : $"Hits every {p.prime} beats"); buy.Top.Set("ADD RING"); buy.Main.Set(Format.Price(p.unlockCost)); buy.Look(true, _s.S.Pulses >= p.unlockCost); return; }
                 double cost = e.BulkCost(i, Amount, out int n); bool first = i == 0 && !_s.S.Has(UnlockFlag.BuyRing1); buy.Show(!first);
                 sub.Set($"{(r.Muted ? "Muted · " : "")}{(slim ? "L" : "Level ")}{r.Level} · +{Format.Number(e.RingYield(i) * e.PrestigeMultiplier * e.Health)}");
@@ -172,7 +175,7 @@ namespace Elapsong
         {
             Economy e = _s.Eco; GameState g = _s.S; Balance b = _s.B;
             Upgrade("Motor Speed", () => $"{e.Bpm:0} beats a minute", () => $"+{b.bpmPerStep:0} BPM", () => e.BpmCost, () => g.BpmSteps >= b.maxBpmSteps, _s.BuyBpm);
-            Upgrade("Preservation", () => $"Tape wears {(1 - Math.Pow(b.preservationFactor, g.Preservation)) * 100:0}% slower", () => "-18% WEAR", () => e.PreservationCost, () => g.Preservation >= b.maxPreservation, _s.BuyPreservation);
+            Upgrade("Preservation", () => g.Preservation == 0 ? "Slows tape wear" : $"Tape wears {(1 - Math.Pow(b.preservationFactor, g.Preservation)) * 100:0}% slower", () => "-18% WEAR", () => e.PreservationCost, () => g.Preservation >= b.maxPreservation, _s.BuyPreservation);
             VisualElement c = Card("well-soft"); VisualElement m = Ui.Box(c, "grow"); Ui.Text(m, "Tape Health"); Label l = Ui.Text(m, "", "small wrap"); Label v = Ui.Text(c, "", "lit right");
             _live.Add(() => { l.Set("Worn tape sounds darker and pays less. A bounce loads fresh tape."); v.Set($"{e.Health * 100:0}%"); });
             c = Card("well-soft"); m = Ui.Box(c, "grow"); Ui.Text(m, "Resonance"); Label l2 = Ui.Text(m, "", "small wrap"); Label v2 = Ui.Text(c, "", "lit right");
@@ -258,8 +261,8 @@ namespace Elapsong
 
         public void OpenAway(AwayReport a)
         {
-            VisualElement b = Sheet("WHILE YOU WERE AWAY", 420, 296, out _); Label n = Ui.Text(b, "+" + Format.Number(a.Earned), "lit center"); n.style.fontSize = 46; n.style.marginTop = 6; Ui.Text(b, "PULSES", "tiny center");
-            Label l = Ui.Text(b, $"The tape ran for {Format.Duration(a.Counted)}{(a.Seconds > a.Counted + 60 ? " and then reached its end" : "")}. Health went from {a.HealthBefore * 100:0}% to {a.HealthAfter * 100:0}%.", "small wrap center"); l.style.marginTop = 12; l.style.fontSize = 15;
+            VisualElement b = Sheet("WHILE YOU WERE AWAY", 420, a.Seconds > a.Counted + 60 ? 288 : 268, out _); string before = $"{a.HealthBefore * 100:0}%", after = $"{a.HealthAfter * 100:0}%"; Label n = Ui.Text(b, "+" + Format.Number(a.Earned), "lit center"); n.style.fontSize = 46; n.style.marginTop = 6; Ui.Text(b, "PULSES", "tiny center");
+            Label l = Ui.Text(b, $"The tape ran for {Format.Duration(a.Counted)}{(a.Seconds > a.Counted + 60 ? " and then reached its end" : "")}. {(before == after ? $"Health held at {after}." : $"Health went from {before} to {after}.")}", "small wrap center"); l.style.marginTop = 12; l.style.fontSize = 15;
             var k = new Key(b, "CONTINUE", CloseSheet); k.Look(true, true); k.style.height = 56; k.style.marginTop = 18;
         }
     }
