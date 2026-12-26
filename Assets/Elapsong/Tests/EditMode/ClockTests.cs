@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using Elapsong.Core;
+using NUnit.Framework;
+
+namespace Elapsong.Tests
+{
+    public class ClockTests
+    {
+        static PolyrhythmSynth Synth(double rate, double bpm)
+        {
+            var s = new PolyrhythmSynth(rate, bpm, 0);
+            int[] primes = { 3, 5, 7 };
+            for (int i = 0; i < 3; i++) s.Send(SynthCommand.SetRing(i, primes[i], true, 0, 0));
+            return s;
+        }
+
+        [TestCase(44100, 256), TestCase(48000, 512), TestCase(48000, 1024), TestCase(24000, 480)]
+        public void TenMinutesAt240BpmStaysWithinOneSample(int rate, int block)
+        {
+            var s = Synth(rate, 240);
+            var buf = new float[block * 2];
+            long total = 600L * rate, last = 0, seen = 0;
+            for (long n = 0; n < total; n += block)
+            {
+                s.Render(buf, 2, n / (double)rate, rate);
+                while (s.TryReadOnset(out OnsetEvent e))
+                {
+                    Assert.LessOrEqual(Math.Abs(e.Sample - e.Beat * 60.0 * rate / 240), 1.0, $"beat {e.Beat}");
+                    Assert.Greater(e.Beat, last);
+                    last = e.Beat; seen++;
+                }
+            }
+            int expected = 0;
+            for (int b = 1; b <= last; b++) if (b % 3 == 0 || b % 5 == 0 || b % 7 == 0) expected++;
+            Assert.AreEqual(expected, seen);
+            Assert.GreaterOrEqual(last, 2397); // the last hit before beat 2400
+        }
+
+        [Test]
+        public void TempoChangesNeverSkipOrRepeatABeat()
+        {
+            const int rate = 48000, block = 512;
+            var s = new PolyrhythmSynth(rate, 90, 0);
+            s.Send(SynthCommand.SetRing(0, 1, true, 0, 0)); // every beat
+            var buf = new float[block * 2];
+            var rng = new Random(7);
+            long expect = 1, lastSample = 0;
+            double lastBeat = 0;
+            for (int i = 0; i < 60 * rate / block; i++)
+            {
+                if (i % 97 == 50) s.Send(SynthCommand.Bpm(90 + 5 * rng.Next(31)));
+                s.Render(buf, 2, i * block / (double)rate, rate);
+                ClockSnapshot snap = s.ReadSnapshot();
+                Assert.GreaterOrEqual(snap.Beat, lastBeat);
+                Assert.Less(snap.Beat - lastBeat, 0.06); // no jump: one block at 240 BPM is 0.043 beats
+                lastBeat = snap.Beat;
+                while (s.TryReadOnset(out OnsetEvent e))
+                {
+                    Assert.AreEqual(expect++, e.Beat);
+                    if (e.Beat > 1) Assert.That(e.Sample - lastSample, Is.InRange(rate / 4 - 1, rate * 2 / 3 + 1));
+                    lastSample = e.Sample;
+                }
+            }
+            Assert.Greater(expect, 90);
+        }
+
+        [Test]
+        public void RenderingDoesNotAllocate()
+        {
+            var s = Synth(48000, 240);
+            var buf = new float[1024];
+            for (int i = 0; i < 200; i++) s.Render(buf, 2, i, 48000);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 4000; i++) s.Render(buf, 2, i, 48000);
+            // The runtime itself may allocate a few bytes once; anything per block would be thousands.
+            Assert.Less(GC.GetAllocatedBytesForCurrentThread() - before, 512);
+        }
+
+        [Test]
+        public void SampleRateSwitchKeepsTheBeat()
+        {
+            var s = Synth(48000, 120);
+            var buf = new float[1024];
+            for (int i = 0; i < 300; i++) s.Render(buf, 2, i, 48000);
+            double before = s.ReadSnapshot().Beat;
+            s.Render(buf, 2, 300, 44100);
+            Assert.AreEqual(before + 512 / 48000.0 * 2, s.ReadSnapshot().Beat, 1e-6);
+        }
+
+        [Test]
+        public void GameClockSurvivesAudioLossWithoutGoingBackwards()
+        {
+            const int rate = 48000, block = 512;
+            var s = Synth(rate, 120);
+            var clock = new GameClock(0, 120);
+            var buf = new float[block * 2];
+            double host = 0, dsp = 0, last = 0, start = 0;
+            for (int f = 0; f < 60 * 30; f++)
+            {
+                host += 1 / 60.0;
+                bool audio = host < 8 || host > 14;            // six-second interruption
+                while (audio && dsp + block / (double)rate <= host) { s.Render(buf, 2, dsp, rate); dsp += block / (double)rate; }
+                if (host > 13.9 && dsp < host - 1) dsp = host;  // the device comes back with a new time base
+                clock.Tick(host, dsp, s.ReadSnapshot());
+                if (clock.SeekRequested) { s.Send(SynthCommand.SeekTo(clock.Beat, clock.SeekSerial)); clock.SeekSent(); }
+                Assert.GreaterOrEqual(clock.Beat, last);
+                Assert.Less(clock.Beat - last, 0.25);
+                last = clock.Beat;
+            }
+            Assert.AreEqual(start + 60, last, 0.2); // 30 s at 120 BPM
+            Assert.IsTrue(clock.FollowingAudio);
+        }
+
+        [Test]
+        public void RingTurnIsExactOnLongRuns()
+        {
+            Assert.AreEqual(0, RingMath.Turn(255255L * 1000, 17), 1e-12);
+            Assert.AreEqual(0.5 / 3, RingMath.Turn(3e9 + 0.5, 3), 1e-9);
+        }
+    }
+}

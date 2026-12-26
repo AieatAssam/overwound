@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 16ae5dbb7b364428ab995553ab94a1e4, type: 3}
+  m_Name: StageAssets
+  m_EditorClassIdentifier: Elapsong.Runtime::Elapsong.StageAssets
+  machined: {fileID: 4800000, guid: b482e9993760949f99d2959df98cff32, type: 3}
+  ring: {fileID: 4800000, guid: c483f8f10d58c40c6bbd22e6080edab9, type: 3}
+  waterfall: {fileID: 4800000, guid: 81df58e372696422b95482aaa1b1d05c, type: 3}
+  glow: {fileID: 4800000, guid: 20e2c73a5d93c408a88b1fe328683ce7, type: 3}
+  drum: {fileID: 4800000, guid: ea37b5ce96e2544349897c7af53f4dc4, type: 3}
+  meter: {fileID: 4800000, guid: 0ab248636c28742869505bca3d228adc, type: 3}
+  streaks: {fileID: 2800000, guid: 4e8b1421f20ed40309d2cfbeb6b3df8e, type: 3}
+  numerals: {fileID: 2800000, guid: bebe7ef73b3bb4ecfb276d8c16b46e85, type: 3}
+  woodAlbedo: {fileID: 2800000, guid: f7733f22e669d4f05acba0f2376bd76f, type: 3}
+  woodDetail: {fileID: 2800000, guid: bee23523ffd1a460182508135e300b78, type: 3}
+  drumDigits: {fileID: 2800000, guid: b9788d17293f14fa2b9442dd438ebbef, type: 3}
+  drumSuffix: {fileID: 2800000, guid: 5af6e656cb32e4af78a2a9fa51e69b5c, type: 3}
+  meterFace: {fileID: 2800000, guid: 7c032c11fc9574542a43bbaac36e1828, type: 3}

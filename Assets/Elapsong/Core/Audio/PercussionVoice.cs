@@ -1,0 +1,86 @@
+using System;
+
+namespace Elapsong.Core
+{
+    public enum VoiceKind { Woodblock, SubKick, Rimshot, BrushedHat, GlassMarimba, AnalogPulse }
+
+    /// <summary>One procedural percussion voice. All coefficients are set on trigger; Next() is per sample.</summary>
+    public struct PercussionVoice
+    {
+        const double Tau = 2 * Math.PI;
+
+        bool _active;
+        double _p1, _p2, _i1, _i2;      // phases and increments, in turns
+        double _sweep, _sweepMul;       // extra pitch on p1, decaying
+        float _a1, _a2, _d1, _d2;       // partial amplitudes and per-sample decays
+        float _noise, _noiseDecay;
+        float _hpCoef, _hpX, _hpY, _lpCoef, _lp;
+        float _attack, _attackStep, _drive;
+        uint _rng;
+
+        public bool Active => _active;
+
+        static float Decay(double seconds, double fs) => (float)Math.Exp(-6.9078 / (seconds * fs)); // to -60 dB
+
+        public void Trigger(VoiceKind kind, bool echo, float gain, double fs, uint seed)
+        {
+            double pitch = echo ? 2.0 : 1.0;           // echoes sit an octave up
+            float g = echo ? gain * 0.5f : gain;       // and 6 dB down
+            double len = echo ? 0.6 : 1.0;
+            double f1, f2 = 0, t1, t2 = 0.01, sweep = 0, sweepT = 0.01, noiseT = 0.01, hp = 20, lp = 0.45 * fs;
+            float a1, a2 = 0, noise = 0, drive = 0;
+            switch (kind)
+            {
+                case VoiceKind.Woodblock:
+                    f1 = 1250; f2 = 2010; a1 = 0.75f; a2 = 0.35f; t1 = 0.040; t2 = 0.022; noise = 0.10f; noiseT = 0.004; break;
+                case VoiceKind.SubKick:
+                    f1 = 55; sweep = 55; sweepT = 0.09; a1 = 1.0f; t1 = 0.26; noise = 0.03f; noiseT = 0.003; lp = 2500; break;
+                case VoiceKind.Rimshot:
+                    f1 = 860; f2 = 1720; a1 = 0.45f; a2 = 0.35f; t1 = 0.055; t2 = 0.035; noise = 0.22f; noiseT = 0.018; hp = 500; lp = 6000; break;
+                case VoiceKind.BrushedHat:
+                    f1 = 0; a1 = 0; t1 = 0.01; noise = 0.55f; noiseT = 0.085; hp = echo ? 7000 : 5000; lp = 12000; break;
+                case VoiceKind.GlassMarimba:
+                    f1 = 660; f2 = 2640; a1 = 0.6f; a2 = 0.22f; t1 = 0.42; t2 = 0.12; break;
+                default: // AnalogPulse
+                    f1 = 130; f2 = 131.1; a1 = 0.5f; a2 = 0.3f; t1 = 0.30; t2 = 0.30; drive = 3f; lp = 900; break;
+            }
+            double ny = 0.45 * fs;
+            _p1 = 0; _p2 = 0;
+            _i1 = Math.Min(f1 * pitch, ny) / fs; _i2 = Math.Min(f2 * pitch, ny) / fs;
+            _sweep = sweep * pitch / fs; _sweepMul = Math.Exp(-6.9078 / (sweepT * fs));
+            _a1 = a1 * g; _a2 = a2 * g; _d1 = Decay(t1 * len, fs); _d2 = Decay(t2 * len, fs);
+            _noise = noise * g; _noiseDecay = Decay(noiseT * len, fs);
+            _hpCoef = (float)Math.Exp(-Tau * Math.Min(hp, ny) / fs);
+            _lpCoef = (float)(1 - Math.Exp(-Tau * Math.Min(lp * (echo ? 1.5 : 1), ny) / fs));
+            _hpX = _hpY = _lp = 0;
+            _attack = 0; _attackStep = (float)(1.0 / Math.Max(1, 0.0005 * fs)); // 0.5 ms, no click
+            _drive = drive;
+            _rng = seed | 1u;
+            _active = true;
+        }
+
+        public void Stop() => _active = false;
+
+        public float Next()
+        {
+            if (!_active) return 0f;
+            float s1 = (float)Math.Sin(Tau * _p1), s2 = (float)Math.Sin(Tau * _p2);
+            if (_drive > 0) { s1 = (float)Math.Tanh(s1 * _drive); s2 = (float)Math.Tanh(s2 * _drive); }
+            _rng ^= _rng << 13; _rng ^= _rng >> 17; _rng ^= _rng << 5;
+            float n = (_rng & 0xFFFFFF) * (2f / 0xFFFFFF) - 1f;
+            float x = s1 * _a1 + s2 * _a2 + n * _noise;
+
+            _p1 += _i1 + _sweep; if (_p1 >= 1) _p1 -= 1;
+            _p2 += _i2; if (_p2 >= 1) _p2 -= 1;
+            _sweep *= _sweepMul;
+            _a1 *= _d1; _a2 *= _d2; _noise *= _noiseDecay;
+
+            float hp = _hpCoef * (_hpY + x - _hpX); _hpX = x; _hpY = hp;
+            _lp += _lpCoef * (hp - _lp);
+            float y = _lp;
+            if (_attack < 1f) { _attack += _attackStep; y *= Math.Min(1f, _attack); }
+            if (_a1 + _a2 + _noise < 1e-5f) _active = false;
+            return y;
+        }
+    }
+}

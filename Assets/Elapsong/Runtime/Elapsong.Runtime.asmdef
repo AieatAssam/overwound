@@ -1,0 +1,1 @@
+{ "name": "Elapsong.Runtime", "rootNamespace": "Elapsong", "references": ["Elapsong.Core", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"], "autoReferenced": true }

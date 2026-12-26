@@ -1,0 +1,1 @@
+{ "name": "Elapsong.Editor", "rootNamespace": "Elapsong.EditorTools", "references": ["Elapsong.Core", "Elapsong.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"], "includePlatforms": ["Editor"], "autoReferenced": true }

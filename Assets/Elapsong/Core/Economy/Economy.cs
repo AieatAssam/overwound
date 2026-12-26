@@ -1,0 +1,394 @@
+using System;
+
+namespace Elapsong.Core
+{
+    public struct BeatResult
+    {
+        public long Beat;
+        public int PrimeMask, EchoMask;
+        /// <summary>Number of distinct rings that hit.</summary>
+        public int Count;
+        public double Payout;
+        /// <summary>Two rings whose prime notches fell exactly one beat apart, or -1.</summary>
+        public int NearA, NearB;
+        public int Mask => PrimeMask | EchoMask;
+    }
+
+    public struct Upcoming { public long Beat; public int Count; public int Mask; public bool Any => Count > 0; }
+
+    /// <summary>All the rules. Every payout is a function of the state and a beat number, so the result never depends on frame rate or audio.</summary>
+    public sealed class Economy
+    {
+        public readonly Balance B;
+        public readonly GameState S;
+        int _lastPrimeMask;
+
+        // temporary boosts, not saved
+        public int StreakLevel { get; private set; }
+        public long StreakUntilBeat { get; private set; }
+        long _syncTarget = -1, _syncSpent = -1;
+
+        public Economy(Balance balance, GameState state) { B = balance; S = state; }
+
+        // ---- derived values ----
+        public double Bpm => B.startBpm + B.bpmPerStep * S.BpmSteps;
+        public double WearRate => B.wearPerBeat * Math.Pow(B.preservationFactor, S.Preservation);
+        public double Health => HealthAt(S.WearBeats);
+        public double HealthAt(double wearBeats) => Math.Max(B.healthFloor, Math.Exp(-WearRate * wearBeats));
+        public double ResonanceBonus => 1 + Math.Min(B.resonanceCap, B.resonancePerCharge * S.Resonance);
+        public double StreakBonus => StreakLevel == 0 ? 1 : StreakLevel == 1 ? B.streak1 : B.streak2;
+
+        public double PrestigeMultiplier
+        {
+            get
+            {
+                double g = 1 + B.tiers[0].bonusPerUnit * S.Currency[0] + B.ghostReelBonus * S.GhostReelCount;
+                for (int i = 1; i < 5; i++) g *= 1 + B.tiers[i].bonusPerUnit * S.Currency[i];
+                return g;
+            }
+        }
+
+        public double RingYield(int i) => RingYield(i, S.Rings[i].Level);
+        public double RingYield(int i, int level) => level <= 0 ? 0 : B.rings[i].baseYield * level * Math.Pow(2, level / B.milestoneEvery);
+
+        public double EventMultiplier(int k) => B.eventMultiplier[Math.Min(k, B.eventMultiplier.Length - 1)];
+
+        // ---- beats ----
+        public void Hits(long beat, out int primes, out int echoes)
+        {
+            primes = echoes = 0;
+            for (int i = 0; i < S.Rings.Length; i++)
+            {
+                RingState r = S.Rings[i];
+                if (r.Level <= 0) continue;
+                RingSpec spec = B.rings[i];
+                int phase = (int)(beat % spec.prime);
+                if (phase == 0) primes |= 1 << i;
+                else if ((r.Echoes >= 1 && phase == spec.echo1Beat) || (r.Echoes >= 2 && phase == spec.echo2Beat)) echoes |= 1 << i;
+            }
+        }
+
+        double BasePayout(int primes, int echoes, out int count)
+        {
+            double sum = 0; count = 0;
+            for (int i = 0; i < S.Rings.Length; i++)
+            {
+                int bit = 1 << i;
+                if ((primes & bit) != 0) { sum += RingYield(i); count++; }
+                else if ((echoes & bit) != 0) { sum += RingYield(i) * B.echoYield; count++; }
+            }
+            return count == 0 ? 0 : sum * EventMultiplier(count);
+        }
+
+        /// <summary>Plays one beat: wear, resonance, payout and statistics.</summary>
+        public BeatResult PlayBeat(long beat)
+        {
+            Hits(beat, out int primes, out int echoes);
+            double pay = BasePayout(primes, echoes, out int k);
+
+            int nearA = -1, nearB = -1;
+            S.Resonance *= B.resonanceKeep;
+            for (int i = 0; i < S.Rings.Length; i++)
+            {
+                if ((primes & (1 << i)) == 0) continue;
+                for (int j = 0; j < S.Rings.Length; j++)
+                    if (j != i && (_lastPrimeMask & (1 << j)) != 0) { S.Resonance += 1; nearA = j; nearB = i; }
+            }
+            _lastPrimeMask = primes;
+
+            if (StreakLevel > 0 && beat > StreakUntilBeat) StreakLevel = 0;
+
+            pay *= Health * PrestigeMultiplier * ResonanceBonus * StreakBonus;
+            S.WearBeats += 1;
+            Earn(pay);
+
+            S.LastPaidBeat = beat;
+            S.LifetimeBeats++;
+            if (k > 0) S.EventCounts[Math.Min(k, S.EventCounts.Length - 1)]++;
+            if (k > S.BestEvent) S.BestEvent = k;
+            if (k > S.RunBestEvent) S.RunBestEvent = k;
+            return new BeatResult { Beat = beat, PrimeMask = primes, EchoMask = echoes, Count = k, Payout = pay, NearA = nearA, NearB = nearB };
+        }
+
+        void Earn(double amount)
+        {
+            if (!(amount > 0) || double.IsInfinity(amount)) return;
+            S.Pulses += amount; S.RunPulses += amount; S.LifetimePulses += amount;
+        }
+
+        // ---- expectation ----
+        /// <summary>Exact long-run income per beat at full health and no temporary boosts. The primes are coprime, so ring hits are independent.</summary>
+        public double MeanPerBeat()
+        {
+            int n = S.Rings.Length;
+            Span<double> p = stackalloc double[n];
+            Span<double> value = stackalloc double[n]; // probability-weighted yield
+            Span<double> dist = stackalloc double[n + 1];
+            for (int i = 0; i < n; i++)
+            {
+                int e = S.Rings[i].Echoes; double prime = B.rings[i].prime;
+                if (S.Rings[i].Level <= 0) continue;
+                p[i] = (1 + e) / prime;
+                value[i] = RingYield(i) * (1 + e * B.echoYield) / prime;
+            }
+            double total = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (p[i] == 0) continue;
+                dist.Clear(); dist[0] = 1; // distribution of how many OTHER rings hit
+                for (int j = 0; j < n; j++)
+                {
+                    if (j == i || p[j] == 0) continue;
+                    for (int c = n; c >= 1; c--) dist[c] = dist[c] * (1 - p[j]) + dist[c - 1] * p[j];
+                    dist[0] *= 1 - p[j];
+                }
+                double m = 0;
+                for (int c = 0; c < n; c++) m += dist[c] * EventMultiplier(c + 1);
+                total += value[i] * m;
+            }
+            return total;
+        }
+
+        /// <summary>Displayed income: averaged, including the current health.</summary>
+        public double PulsesPerSecond => MeanPerBeat() * Health * PrestigeMultiplier * Bpm / 60.0;
+
+        /// <summary>Mean beats between events of at least k rings.</summary>
+        public double MeanBeatsBetween(int k)
+        {
+            int n = S.Rings.Length;
+            Span<double> dist = stackalloc double[n + 1];
+            dist.Clear(); dist[0] = 1;
+            for (int j = 0; j < n; j++)
+            {
+                if (S.Rings[j].Level <= 0) continue;
+                double p = (1.0 + S.Rings[j].Echoes) / B.rings[j].prime;
+                for (int c = n; c >= 1; c--) dist[c] = dist[c] * (1 - p) + dist[c - 1] * p;
+                dist[0] *= 1 - p;
+            }
+            double at = 0;
+            for (int c = k; c <= n; c++) at += dist[c];
+            return at <= 0 ? double.PositiveInfinity : 1 / at;
+        }
+
+        /// <summary>The smallest event that still deserves the full treatment with the current rings, never below a Triad (or a Duet with two rings).</summary>
+        public int BigEvent()
+        {
+            int owned = 0;
+            foreach (RingState r in S.Rings) if (r.Owned) owned++;
+            if (owned < 3) return 2;
+            for (int k = 3; k < owned; k++) if (MeanBeatsBetween(k) >= B.bigEventMinMeanBeats) return k;
+            return owned;
+        }
+
+        /// <summary>Next beat after <paramref name="beat"/> where at least k rings meet, within the horizon.</summary>
+        public Upcoming NextEvent(long beat, int k, int horizon)
+        {
+            for (long b = beat + 1; b <= beat + horizon; b++)
+            {
+                Hits(b, out int p, out int e);
+                int mask = p | e, c = 0;
+                for (int m = mask; m != 0; m &= m - 1) c++;
+                if (c >= k) return new Upcoming { Beat = b, Count = c, Mask = mask };
+            }
+            return default;
+        }
+
+        // ---- offline ----
+        /// <summary>Income for a stretch of beats with no taps, resonance or purchases. Integrates the wear curve exactly.</summary>
+        public double SettleBeats(double beats)
+        {
+            if (!(beats > 0)) return 0;
+            double rate = WearRate, from = S.WearBeats, floorAt = -Math.Log(B.healthFloor) / rate;
+            double decaying = Math.Max(0, Math.Min(beats, floorAt - from));
+            double integral = decaying > 0 ? (Math.Exp(-rate * from) - Math.Exp(-rate * (from + decaying))) / rate : 0;
+            integral += (beats - decaying) * B.healthFloor;
+            double earned = MeanPerBeat() * PrestigeMultiplier * integral;
+            S.WearBeats += beats;
+            S.Resonance = 0;
+            S.LifetimeBeats += (long)beats;
+            S.Beat += beats;
+            S.LastPaidBeat = (long)Math.Floor(S.Beat);
+            _lastPrimeMask = 0;
+            Earn(earned);
+            return earned;
+        }
+
+        // ---- purchases ----
+        public double LevelCost(int i) => S.Rings[i].Owned ? LevelCost(i, S.Rings[i].Level) : B.rings[i].unlockCost;
+        public double LevelCost(int i, int level) => B.rings[i].baseCost * Math.Pow(B.rings[i].growth, level - 1);
+
+        /// <summary>Cost of the next n levels, and how many of them are affordable when n is int.MaxValue.</summary>
+        public double BulkCost(int i, int n, out int levels)
+        {
+            levels = 0;
+            if (!S.Rings[i].Owned) { levels = 1; return B.rings[i].unlockCost; }
+            double total = 0;
+            for (int l = S.Rings[i].Level; levels < n && levels < 500; l++)
+            {
+                double c = LevelCost(i, l);
+                if (n == int.MaxValue && total + c > S.Pulses) break;
+                total += c; levels++;
+            }
+            if (levels == 0) { levels = 1; total = LevelCost(i); }
+            return total;
+        }
+
+        public bool RingVisible(int i) => S.Rings[i].Owned || (S.TierCount[2] >= B.rings[i].vaultGate && (i == 0 || S.Rings[i - 1].Owned));
+        public double EchoCost(int i) => S.Rings[i].Echoes == 0 ? B.rings[i].echo1Cost : B.rings[i].echo2Cost;
+        public double BpmCost => B.bpmCost * Math.Pow(B.bpmGrowth, S.BpmSteps);
+        public double PreservationCost => B.preservationCost * Math.Pow(B.preservationGrowth, S.Preservation);
+
+        bool Spend(double cost)
+        {
+            if (S.Pulses < cost) return false;
+            S.Pulses -= cost;
+            return true;
+        }
+
+        public bool BuyLevels(int i, int n)
+        {
+            if (!RingVisible(i)) return false;
+            double cost = BulkCost(i, n, out int levels);
+            if (!Spend(cost)) return false;
+            S.Rings[i].Level += levels;
+            return true;
+        }
+
+        public bool BuyEcho(int i)
+        {
+            if (!S.Rings[i].Owned || S.Rings[i].Echoes >= 2 || !Spend(EchoCost(i))) return false;
+            S.Rings[i].Echoes++;
+            return true;
+        }
+
+        public bool BuyBpm()
+        {
+            if (S.BpmSteps >= B.maxBpmSteps || !Spend(BpmCost)) return false;
+            S.BpmSteps++;
+            return true;
+        }
+
+        public bool BuyPreservation()
+        {
+            if (S.Preservation >= B.maxPreservation || !Spend(PreservationCost)) return false;
+            S.Preservation++;
+            return true;
+        }
+
+        // ---- playing along ----
+        /// <summary>A tap on the nudge key. <paramref name="beat"/> is the audible beat at touch-down. Returns true when it was in time.</summary>
+        public bool Tap(double beat)
+        {
+            double window = Math.Min(B.tapWindowSeconds * Bpm / 60.0, B.tapWindowBeats);
+            long near = (long)Math.Round(beat);
+            if (near < 1) return false;
+            Hits(near, out int p, out int e);
+            bool hit = (p | e) != 0 && Math.Abs(beat - near) <= window;
+            if (!hit) return false;
+            if (!S.FirstTapUsed) { S.FirstTapUsed = true; StreakLevel = 2; }
+            else StreakLevel = Math.Min(2, StreakLevel + 1);
+            StreakUntilBeat = near + B.streakBeats;
+            return true;
+        }
+
+        public enum SyncResult { None, Hit, Miss }
+
+        /// <summary>One attempt per announced event. A miss spends the attempt.</summary>
+        public SyncResult TrySync(double beat, in Upcoming next, in BeatResult last, out double bonus)
+        {
+            bonus = 0;
+            double window = B.syncWindowSeconds * Bpm / 60.0;
+            bool late = last.Count >= 3 && beat - last.Beat <= window && last.Beat == _syncTarget;
+            long target = late ? last.Beat : next.Any ? next.Beat : -1;
+            if (target < 0 || target == _syncSpent) return SyncResult.None;
+            _syncSpent = target;
+            if (Math.Abs(beat - target) > window) return SyncResult.Miss;
+            int k; double pay;
+            if (late) pay = last.Payout;
+            else
+            {
+                Hits(target, out int p, out int e);
+                pay = BasePayout(p, e, out k) * Health * PrestigeMultiplier * ResonanceBonus;
+            }
+            bonus = pay * B.syncBonus;
+            Earn(bonus);
+            return SyncResult.Hit;
+        }
+
+        /// <summary>Marks the event currently being counted down, which is the only one that accepts a sync.</summary>
+        public void Announce(in Upcoming next) { if (next.Any) _syncTarget = next.Beat; }
+
+        // ---- prestige ----
+        public double TierCounter(int t)
+        {
+            switch (t)
+            {
+                case 0: return S.RunPulses;
+                case 1: return S.Currency[0];
+                case 2: return S.Currency[1];
+                case 3: return S.AcetateSinceDub;
+                default: return S.SealsSinceSignal;
+            }
+        }
+
+        public double TierReward(int t)
+        {
+            double c = TierCounter(t), gate = B.tiers[t].gate;
+            return c < gate ? 0 : Math.Floor(Math.Pow(c / gate, B.tiers[t].exponent) + 1e-9);
+        }
+
+        public bool TierReady(int t) => TierReward(t) >= 1 && (t > 0 || S.RunSeconds >= B.bounceMinSeconds);
+        public bool TierVisible(int t) => t == 0 || S.TierCount[t - 1] > 0;
+
+        /// <summary>Performs a prestige. Tier 0 also returns the reel it stamped.</summary>
+        public bool Prestige(int t, out GhostReel reel)
+        {
+            reel = null;
+            if (!TierReady(t)) return false;
+            double reward = TierReward(t);
+            if (t == 0) { reel = StampReel(); S.GhostReelCount++; S.Reels.Add(reel); }
+            S.Currency[t] += reward;
+            S.TierCount[t]++;
+            if (t == 1) S.AcetateSinceDub += reward;
+            if (t == 2) S.SealsSinceSignal += reward;
+            for (int i = 0; i < t; i++) S.Currency[i] = 0;
+            if (t >= 1) { S.GhostReelCount = 0; }
+            if (t == 3) S.AcetateSinceDub = 0;
+            if (t == 4) { S.SealsSinceSignal = 0; S.AcetateSinceDub = 0; }
+            S.ResetRun(S.TierCount[1] > 0 ? 1 : 0);
+            StreakLevel = 0;
+            _lastPrimeMask = 0;
+            return true;
+        }
+
+        GhostReel StampReel()
+        {
+            int n = 0;
+            foreach (RingState r in S.Rings) if (r.Owned) n++;
+            var reel = new GhostReel
+            {
+                Number = S.TierCount[0] + 1, Bpm = Bpm, Health = Health, Pulses = S.RunPulses, BestEvent = S.RunBestEvent,
+                Primes = new int[n], Echoes = new int[n], Seed = unchecked((uint)S.LastPaidBeat * 2654435761u) | 1u,
+            };
+            for (int i = 0, j = 0; i < S.Rings.Length; i++)
+                if (S.Rings[i].Owned) { reel.Primes[j] = B.rings[i].prime; reel.Echoes[j++] = S.Rings[i].Echoes; }
+            return reel;
+        }
+
+        // ---- milestones ----
+        /// <summary>Applies milestone unlocks and returns the ones that are new.</summary>
+        public UnlockFlag UpdateUnlocks()
+        {
+            int before = S.Unlocks, now = before;
+            bool ring2 = S.Rings[1].Owned, ring3 = S.Rings[2].Owned;
+            if (S.LifetimePulses >= 2) now |= (int)UnlockFlag.OfferRing2;
+            if (ring2) now |= (int)(UnlockFlag.BuyRing1 | UnlockFlag.Waterfall);
+            if (S.LifetimePulses >= 250) now |= (int)UnlockFlag.Tabs;
+            if (Health <= 0.90 || S.LifetimePulses >= 1000) now |= (int)(UnlockFlag.TapeTab | UnlockFlag.Meter | UnlockFlag.Tabs);
+            if (ring3 && S.RunPulses >= B.tiers[0].gate * 0.02) now |= (int)UnlockFlag.ReelTab;
+            if (S.TierCount[0] > 0) now |= (int)(UnlockFlag.Workshop | UnlockFlag.ReelTab);
+            S.Unlocks = now;
+            return (UnlockFlag)(now & ~before);
+        }
+    }
+}
