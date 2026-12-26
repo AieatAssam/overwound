@@ -46,6 +46,7 @@ Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unit
 .icon { width: 26px; height: 26px; -unity-background-image-tint-color: rgb(226, 211, 182); background-size: contain; }
 .slide { height: 56px; }
 .slide-knob { position: absolute; left: 4px; top: 4px; width: 72px; height: 48px; }
+.pill { width: 40px; height: 5px; border-radius: 3px; background-color: rgb(20, 17, 14); border-bottom-width: 1px; border-bottom-color: rgba(255, 236, 200, 0.22); }
 .scrim { background-color: rgba(8, 6, 5, 0.72); }
 .head { font-size: 24px; letter-spacing: 3px; }
 .section { font-size: 14px; letter-spacing: 4px; color: rgb(228, 168, 92); margin-top: 14px; margin-bottom: 7px; }
@@ -64,3 +65,12 @@ Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unit
 .fader-slot { height: 10px; }
 .fader-fill { position: absolute; left: 3px; top: 3px; height: 4px; border-radius: 2px; background-color: rgb(255, 150, 44); }
 .fader-knob { position: absolute; top: 5px; width: 34px; height: 34px; background-image: resource("UI/knob"); background-size: contain; }
+
+.large .tiny { font-size: 15px; }
+.large .small { font-size: 15px; }
+.large .key-top { font-size: 14px; }
+.large .card { min-height: 74px; }
+.large .card Label { font-size: 19px; }
+.large .card .small { font-size: 15px; }
+.large .card .key-top { font-size: 14px; }
+.large .tab Label { font-size: 18px; }

@@ -31,30 +31,30 @@ Shader "Elapsong/Waterfall"
 
             float2 Sample(float u, float v)
             {
-                float row = _Scroll.x + _Scroll.y - v * (_Scroll.z - 3) - .5; // the row being written stays off screen
+                float row = _Scroll.x - 1 - v + .5; // v counts whole rows, so a crest never falls between two samples
                 return SAMPLE_TEXTURE2D_LOD(_History, sampler_History, float2(u, row / _Scroll.z), 0).rg;
             }
 
             V vert(float2 uv : TEXCOORD0)
             {
-                V o; float u = uv.x, v = uv.y;
-                float2 s = Sample(u, v);
-                float fade = smoothstep(0, .05, v) * smoothstep(0, .06, u) * smoothstep(0, .06, 1 - u);
+                V o; float u = uv.x, k = uv.y, v = (k + _Scroll.y) / (_Scroll.z - 2); // every mesh row rides along with its own moment
+                float2 s = Sample(u, k);
+                float fade = smoothstep(0, .05, v) * smoothstep(0, .34, 1 - v) * smoothstep(0, .06, u) * smoothstep(0, .06, 1 - u);
                 float h = s.x * fade * _Style.y * (1 - v * .35);
                 float aspect = _Rect.z / _Rect.w;
                 // A small camera of its own looks down on the sheet.
-                float width = max(aspect * 2.9, 3.6), depth = 3.6;
-                float3 P = float3((u - .5) * width, h * 2.1, (v - .5) * depth);
-                float ys, yc; sincos(_Style.z + _StudioTilt.x * .10, ys, yc);
+                float width = max(aspect * 3.3, 3.6), depth = 3.6;
+                float3 P = float3((u - .5) * width, h * 2.6, (v - .5) * depth);
+                float ys, yc; sincos(_Style.z * min(1, 3 / aspect) + _StudioTilt.x * .10, ys, yc);
                 P = float3(P.x * yc - P.z * ys, P.y, P.x * ys + P.z * yc);
                 float ps, pc; sincos(.52 + _StudioTilt.y * .05, ps, pc);
                 float3 C = float3(P.x, P.y * pc + P.z * ps, P.z * pc - P.y * ps);
                 float w = (C.z + 5.6) / 5.6;
-                float2 scr = float2(C.x / w / aspect, C.y / w * 1.0 - .34);
+                float2 scr = float2(C.x / w / aspect, C.y / w * 1.12 - .30);
                 o.local = scr;
-                float3 ws = float3(_Rect.xy + scr * _Rect.zw, -.02 + saturate((C.z + 2.6) / 5.2) * .03);
+                float3 ws = float3(_Rect.xy + scr * _Rect.zw, -.036 + saturate((C.z + 4) / 9) * .030);
                 o.cs = TransformWorldToHClip(ws);
-                o.g = float2(u * (_Scroll.w - 1), v * (_Scroll.z - 3));
+                o.g = float2(u * (_Scroll.w - 1), k);
                 o.hav = float3(h, s.y, v);
                 return o;
             }
@@ -71,7 +71,7 @@ Shader "Elapsong/Waterfall"
                 float2 e = 1 - abs(i.local); clip(min(e.x, e.y));
                 float v = i.hav.z, h = i.hav.x;
                 // Rows travel with the sound; columns stay put.
-                float rows = Line(i.g.y - _Scroll.y, 1, 1.15 * _Style.x), cols = Line(i.g.x, 2, .95 * _Style.x);
+                float rows = Line(i.g.y, 1, 1.15 * _Style.x), cols = Line(i.g.x, 2, .95 * _Style.x);
                 float loud = saturate(h * 1.25);
                 float3 amber = lerp(_Low.rgb, _High.rgb, loud);
                 float3 cyan = _AlignColor.rgb * (.22 + loud);

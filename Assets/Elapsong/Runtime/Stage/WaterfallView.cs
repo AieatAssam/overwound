@@ -21,8 +21,8 @@ namespace Elapsong
             _history = new Texture2D(Columns, Rows, TextureFormat.RGHalf, false, true) { filterMode = FilterMode.Bilinear, wrapModeU = TextureWrapMode.Clamp, wrapModeV = TextureWrapMode.Repeat };
             _history.SetPixels(new Color[Columns * Rows]); _history.Apply(false);
             _mat.SetTexture("_History", _history);
-            const int nx = 192, ny = 96; var uv = new Vector2[nx * ny]; var tri = new int[(nx - 1) * (ny - 1) * 6];
-            for (int y = 0, i = 0; y < ny; y++) for (int x = 0; x < nx; x++, i++) uv[i] = new Vector2(x / (nx - 1f), y / (ny - 1f));
+            const int nx = 192, ny = Rows - 2; var uv = new Vector2[nx * ny]; var tri = new int[(nx - 1) * (ny - 1) * 6];
+            for (int y = 0, i = 0; y < ny; y++) for (int x = 0; x < nx; x++, i++) uv[i] = new Vector2(x / (nx - 1f), y);
             for (int y = 0, t = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++) { int b = y * nx + x; tri[t++] = b; tri[t++] = b + nx; tri[t++] = b + 1; tri[t++] = b + 1; tri[t++] = b + nx; tri[t++] = b + nx + 1; }
             var m = new Mesh { name = "Waterfall" }; m.vertices = new Vector3[uv.Length]; m.uv = uv; m.triangles = tri; m.bounds = new Bounds(Vector3.zero, Vector3.one * 100);
             gameObject.AddComponent<MeshFilter>().sharedMesh = m; gameObject.AddComponent<MeshRenderer>().sharedMaterial = _mat;

@@ -54,8 +54,9 @@ namespace Elapsong
                 s.transform.localScale = Vector3.one * .0135f; s.transform.localRotation = Quaternion.Euler(0, 0, 17 + i * 71);
                 Part("Slot", k.Sector(-.62f, .62f, 0, .13f, .47f, .15f).Build("Slot"), black, s.transform);
             }
+            Material needle = m.Make(Finish.Polished); needle.SetFloat("_Roughness", .30f); needle.SetFloat("_Lift", .92f); needle.SetColor("_BaseColor", new Color(1, .80f, .47f));
             // The needle pivots under the cap and reaches over the rings to the scale.
-            Part("Needle", NeedleMesh(k), m.Make(Finish.Polished));
+            Part("Needle", NeedleMesh(k), needle);
             Part("Cap", k.Lathe(Dome(.074f, .100f, .176f), 96, .003f).Build("Cap"), brass);
         }
 
@@ -78,15 +79,15 @@ namespace Elapsong
             for (int side = -1; side <= 1; side += 2)
                 for (int i = 0; i + 1 < y.Length; i++)
                 {
-                    int b = v.Count; var nn = new Vector3(side * .62f, 0, -1).normalized;
+                    int b = v.Count;
                     v.Add(new Vector3(0, y[i], -z - h)); v.Add(new Vector3(side * w[i], y[i], -z)); v.Add(new Vector3(0, y[i + 1], -z - h)); v.Add(new Vector3(side * w[i + 1], y[i + 1], -z));
-                    for (int q = 0; q < 4; q++) { n.Add(nn); c.Add(Color.white); }
+                    for (int q = 0; q < 4; q++) { c.Add(Color.white); n.Add(new Vector3(side * .20f, Mathf.Lerp(.27f, .11f, y[i + q / 2]), -1).normalized); }
                     if (side > 0) t.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 }); else t.AddRange(new[] { b, b + 1, b + 2, b + 1, b + 3, b + 2 });
                 }
             // Pointer tip.
             for (int side = -1; side <= 1; side += 2)
             {
-                int b = v.Count; var nn = new Vector3(side * .62f, .2f, -1).normalized;
+                int b = v.Count; var nn = new Vector3(side * .20f, .11f, -1).normalized;
                 v.Add(new Vector3(0, .952f, -z - h)); v.Add(new Vector3(side * .026f, .952f, -z)); v.Add(new Vector3(0, .982f, -z));
                 for (int q = 0; q < 3; q++) { n.Add(nn); c.Add(Color.white); }
                 if (side > 0) t.AddRange(new[] { b, b + 2, b + 1 }); else t.AddRange(new[] { b, b + 1, b + 2 });

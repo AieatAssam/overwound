@@ -12,7 +12,7 @@ Shader "Elapsong/Glow"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Blend One One ZWrite Off ZTest Always Cull Off
+            Blend One One ZWrite Off ZTest LEqual Cull Off
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -29,17 +29,17 @@ Shader "Elapsong/Glow"
             {
                 float t = _State.x, k = _State.y; float2 p = i.p; float r = length(p);
                 float env = exp(-t * 2.6) * saturate(t * 24);
-                // Beam: spreads slightly as it climbs out of the hub past the bezel.
-                float y = p.y - .16, up = saturate(y / 1.9);
-                float w = .018 + .16 * up * (1 + t * .5);
-                float beam = exp(-p.x * p.x / (w * w)) * smoothstep(0, .12, y) * pow(saturate(1.12 - up), 1.6);
-                float shafts = 0;
-                for (int s = 0; s < 5; s++) { float a = (Hash(s + 3) - .5) * .5; float x = p.x - y * a; float ww = .008 + .03 * up; shafts += exp(-x * x / (ww * ww)) * (.35 + .65 * Hash(s + 11)); }
-                float b = (beam * 1.1 + shafts * .35 * smoothstep(.1, .5, y) * saturate(1.1 - up)) * env;
-                // Shock ring.
-                float R = .2 + 1.75 * (1 - exp(-t * 2.4)), thick = .010 + .05 * t;
-                float dr = r - R; float ring = exp(-dr * dr / (thick * thick)) + .30 * exp(-max(-dr, 0) * 9) * step(dr, 0);
-                ring *= exp(-t * 3.0) * .55;
+                // The needle lights up: a hot line from hub to scale with a soft veil that ends just past the bezel.
+                float y = p.y - .16, up = saturate(y / .95);
+                float w = .012 + .070 * up * (1 + t * .5);
+                float beam = exp(-p.x * p.x / (w * w)) * smoothstep(0, .12, y) * (1 - smoothstep(.62, 1.12, y));
+                float veil = exp(-p.x * p.x / (.05 + .10 * up)) * smoothstep(0, .5, y) * (1 - smoothstep(.45, 1.15, y));
+                float2 tip = p - float2(0, .93); float star = .020 / (.020 + dot(tip * float2(.55, 1.6), tip * float2(.55, 1.6)));
+                float b = (beam * 1.0 + veil * .16 + star * star * .8) * env;
+                // A wave runs out over the reels, then stays for a moment as light in the scale channel.
+                float R = min(.2 + 1.5 * (1 - exp(-t * 3.2)), .902), wave = 1 - step(.902, R), thick = lerp(.020, .012 + .03 * t, wave);
+                float dr = r - R; float ring = exp(-dr * dr / (thick * thick)) + .16 * exp(-max(-dr, 0) * 7) * step(dr, 0) * exp(-t * 2);
+                ring *= exp(-t * 2.4) * .42;
                 // Rays for the rarest events.
                 float an = atan2(p.y, p.x), rays = 0;
                 for (int n = 0; n < 14; n++) { float d = abs(fmod(an - Hash(n) * TWO_PI + 3 * PI, TWO_PI) - PI); float th = .006 / max(r, .3); rays += exp(-d * d / (th * th)) * Hash(n + 31); }

@@ -22,7 +22,7 @@ namespace Elapsong
         Material _gunmetal, _champagne, _black, _screw, _glow, _meterMat, _keyCap, _glass;
         GameObject _wood, _hud, _console, _scope, _scopeGlass, _meter, _meterFace, _glowQuad, _key, _keyRing;
         readonly List<GameObject> _screws = new List<GameObject>(); Mesh _screwMesh, _slotMesh;
-        Box _fall; Layout _layout; Vector2 _window;
+        Transform _deck; Box _fall; Layout _layout; Vector2 _window;
         float _age = 9, _strength, _rays, _needle = 1, _needleV, _press;
         static readonly int Align = Shader.PropertyToID("_StudioAlign"), State = Shader.PropertyToID("_State"), Value = Shader.PropertyToID("_Value"), Emission = Shader.PropertyToID("_Emission");
         static readonly Color Cyan = new Color(.35f, 2.0f, 2.2f);
@@ -33,10 +33,11 @@ namespace Elapsong
             Rig = gameObject.AddComponent<StageRig>(); Rig.Init(cam);
             _gunmetal = _m.Make(Finish.Gunmetal); _champagne = _m.Make(Finish.Champagne); _black = _m.Make(Finish.Paint); _screw = _m.Make(Finish.Steel); _screw.SetFloat("_GrainDepth", .15f);
             Material trim = _m.Make(Finish.Polished); trim.SetColor("_BaseColor", new Color(.90f, .80f, .64f)); _champagne = trim;
+            _deck = new GameObject("Drawer").transform; _deck.SetParent(transform, false);
             _wood = Part("Panel", _kit.Plate(Vector2.one, .001f, .01f, .0005f).Build("Panel"), _m.Make(Finish.Wood));
             _hud = Part("Header plate", new Mesh(), _gunmetal); _console = Part("Console plate", new Mesh(), _gunmetal);
             _scope = Part("Scope frame", new Mesh(), _champagne);
-            _glass = _m.Make(Finish.Paint); _glass.SetColor("_BaseColor", new Color(.012f, .010f, .009f)); _glass.SetFloat("_Bump", 0); _glass.SetFloat("_Roughness", .5f);
+            _glass = _m.Make(Finish.Paint); _glass.SetColor("_BaseColor", new Color(.012f, .010f, .009f)); _glass.SetFloat("_Bump", 0); _glass.SetFloat("_Roughness", .5f); _glass.SetFloat("_Lift", .30f);
             _scopeGlass = Part("Scope well", new Mesh(), _glass);
             Dial = Child<DialView>("Dial"); Dial.Init(_m);
             Waterfall = Child<WaterfallView>("Waterfall"); Waterfall.Init(assets);
@@ -56,6 +57,7 @@ namespace Elapsong
             cap.Add(new MeshKit.P(.765f, .25f)); cap.Add(new MeshKit.P(.775f, .21f)); cap.Add(new MeshKit.P(.775f, 0, .3f));
             _key = Part("Key", _kit.Lathe(cap, 128, .01f).Build("Key"), _keyCap);
 
+            _console.transform.SetParent(_deck, false); _key.transform.SetParent(_deck, false); _keyRing.transform.SetParent(_deck, false);
             _screwMesh = DialView.ScrewMesh(_kit); _slotMesh = _kit.Sector(-.66f, .66f, 0, .11f, .47f, .1f).Build("Slot");
         }
 
@@ -77,7 +79,7 @@ namespace Elapsong
 
         void Screw(float x, float y, float z, float r)
         {
-            int i = _screws.Count; var s = Part("Screw", _screwMesh, _screw); _screws.Add(s);
+            int i = _screws.Count; var s = Part("Screw", _screwMesh, _screw); _screws.Add(s); if (z > 8) s.transform.SetParent(_deck, false);
             s.transform.localPosition = StageRig.At(x, y, -z / StageRig.Unit); s.transform.localScale = Vector3.one * r / StageRig.Unit;
             s.transform.localRotation = Quaternion.Euler(0, 0, 23 + i * 67);
             var slot = Part("Slot", _slotMesh, _glass); slot.transform.SetParent(s.transform, false);
@@ -96,6 +98,9 @@ namespace Elapsong
             PlatePart(_hud, new Box(left, -over, right - left, h.Bottom + over), 5, plate, 1.6f);
             Box c = l.Console; float cl = c.X < 80 ? -over : c.X, cr = window.x - c.Right < 80 ? window.x + over : c.Right, ct = l.ConsoleIsPanel ? -over : c.Y;
             PlatePart(_console, new Box(cl, ct, cr - cl, window.y + over - ct), 5, plate + 3, 1.8f);
+            // A drawer opened over the dial rides in front of it, shrunk just enough to stay on the interface grid.
+            float lift = l.ConsoleIsPanel || l.Dial.W <= 0 ? 0 : .8f * Mathf.SmoothStep(0, 1, (l.Dial.Bottom + 60 - c.Y) / 50), shrink = 1 - lift / StageRig.Distance;
+            Vector3 mid = StageRig.At(window.x / 2, window.y / 2); _deck.localScale = new Vector3(shrink, shrink, 1); _deck.localPosition = new Vector3(mid.x * (1 - shrink), mid.y * (1 - shrink), -lift);
             float sr = l.Class == LayoutClass.Regular || window.x >= 900 ? 5.5f : 4.2f, inset = sr + 6;
             Screw(h.X + inset, h.Bottom - inset, plate, sr); Screw(h.Right - inset, h.Bottom - inset, plate, sr);
             if (!l.ConsoleIsPanel) { Screw(c.X + inset, c.Y + inset, plate + 3, sr); Screw(c.Right - inset, c.Y + inset, plate + 3, sr); }
@@ -145,7 +150,7 @@ namespace Elapsong
             if (_layout.Waterfall.W > 0) { Vector3 c = StageRig.At(_fall.Cx, _fall.Cy); Waterfall.Pose(new Vector2(c.x, c.y), new Vector2(_fall.W - 6, _fall.H - 6) / 200, dt); }
 
             _age += dt; float k = _strength * Mathf.Exp(-_age * 2.6f) * Mathf.Clamp01(_age * 24 + .15f);
-            Shader.SetGlobalVector(Align, new Vector4(Cyan.r, Cyan.g, Cyan.b, k * .9f));
+            Shader.SetGlobalVector(Align, new Vector4(Cyan.r, Cyan.g, Cyan.b, k * .62f));
             _glow.SetVector(State, new Vector4(_age, _age < 3 ? _strength : 0, _rays, 1.9f)); _glowQuad.SetActive(_layout.Dial.W > 0 && _age < 3 && _strength > 0);
 
             // The meter movement is a damped spring with a little overshoot, like the real thing.

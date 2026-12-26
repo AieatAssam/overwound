@@ -28,11 +28,11 @@ namespace Elapsong
             _hud = Ui.Box(root, "fill"); _pulses = Ui.Text(_hud, "PULSES", "print tiny abs"); _rate = Ui.Text(_hud, "", "print small abs"); _bpm = Ui.Text(_hud, "BPM", "print tiny abs right"); _tape = Ui.Text(_hud, "", "print small abs right");
             _shelf = Ui.Box(root, "fill");
             _badge = Ui.Box(_shelf, "abs ticket"); _badge.style.alignItems = Align.Center; _badge.style.justifyContent = Justify.Center;
-            _badgeTop = Ui.Text(_badge, "", "lit center"); _badgeSub = Ui.Text(_badge, "", "small center");
+            _badgeTop = Ui.Text(_badge, "", "lit center"); _badgeTop.style.marginBottom = -3; _badgeSub = Ui.Text(_badge, "", "small center");
             _crate = IconKey(_shelf, "crate", "Workshop and crate", OpenWorkshop); _gear = IconKey(_shelf, "gear", "Settings", OpenSettings);
 
             _console = Ui.Box(root, "abs"); _console.pickingMode = PickingMode.Position;
-            _grab = new VisualElement(); _grab.Add(_console, "abs"); var pill = Ui.Box(_grab, "groove abs"); pill.style.width = 44; pill.style.height = 8; pill.style.left = Length.Percent(50); pill.style.marginLeft = -22; pill.style.top = 5;
+            _grab = new VisualElement(); _grab.Add(_console, "abs"); var pill = Ui.Box(_grab, "pill abs"); pill.style.left = Length.Percent(50); pill.style.marginLeft = -20; pill.style.top = 7;
             _bar = Ui.Box(_console, "row abs"); _tabs = Ui.Box(_bar, "row grow");
             string[] names = { "RINGS", "TAPE", "REEL" };
             for (int i = 0; i < 3; i++) { int t = i; var b = new Button(() => Select(t)) { text = "" }; b.RemoveFromClassList("unity-button"); b.Add(_tabs, "tab"); Ui.Text(b, names[i]); _tabKeys[i] = b; }
@@ -40,7 +40,7 @@ namespace Elapsong
             _list = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic }; _list.Add(_console, "abs");
             Drag(_grab); Drag(_bar);
 
-            _tap = new VisualElement { focusable = true, tooltip = "Tap in time" }; _tap.Add(root, "abs"); _tapLabel = Ui.Text(_tap, "TAP", "fill center"); _tapLabel.style.color = new Color(.30f, .20f, .10f); _tapLabel.style.letterSpacing = 3; _tapLabel.style.textShadow = new TextShadow { offset = new Vector2(0, 1), color = new Color(1, .95f, .82f, .6f) };
+            _tap = new VisualElement { focusable = true, tooltip = "Tap in time" }; _tap.Add(root, "abs"); _tapLabel = Ui.Text(_tap, "TAP", "fill center"); _tapLabel.style.color = new Color(.17f, .10f, .05f); _tapLabel.style.letterSpacing = 3; _tapLabel.style.textShadow = new TextShadow { offset = new Vector2(0, 1), color = new Color(1, .95f, .82f, .6f) };
             _tap.RegisterCallback<PointerDownEvent>(e => { _tap.CapturePointer(e.pointerId); OnTap(true); }); _tap.RegisterCallback<PointerUpEvent>(e => { _tap.ReleasePointer(e.pointerId); OnTap(false); }); _tap.RegisterCallback<PointerCancelEvent>(e => OnTap(false));
             _modal = Ui.Box(root, "fill scrim"); _modal.Show(false); _modal.pickingMode = PickingMode.Position; _modal.RegisterCallback<PointerDownEvent>(e => { if (e.target == _modal) CloseSheet(); });
         }
@@ -69,12 +69,12 @@ namespace Elapsong
             _pulses.Show(bpm.X - counter.Right > 118);
             _rate.At(counter.X + 6, counter.Bottom + tight, 200, 18); _tape.At(bpm.Right - 176, bpm.Bottom + tight, 170, 18);
 
-            Box sh = l.Shelf; _shelf.Show(sh.W > 0 || l.ConsoleIsPanel);
+            Box sh = l.Shelf; _shelf.Show((sh.W > 0 || l.ConsoleIsPanel) && (l.ConsoleIsPanel || l.Console.Y >= sh.Bottom - 6));
             float k = 48, right = sh.W > 0 ? sh.Right : l.Hud.Right - 12, y = sh.W > 0 ? sh.Bottom - k - 3 : l.Hud.Bottom + 8;
             _gear.At(right - k + 4, y, k, k); _crate.At(right - k * 2 + 2, y, k, k);
             float bw = Mathf.Min(190, sh.W - 200); float mid = sh.X + sh.W / 2;
-            if (sh.W > 0 && l.Class == LayoutClass.Compact) { float a = meter.Right + 6, b = right - k * 2 - 2; mid = (a + b) / 2; bw = b - a; }
-            _badge.At(mid - bw / 2, sh.Bottom - 53, bw, 50);
+            if (sh.W > 0 && l.Class == LayoutClass.Compact) { float a = meter.Right + 6, b = right - k * 2 - 2; mid = (a + b) / 2; bw = b - a; if (!_s.S.Has(UnlockFlag.Meter)) { mid = window.x / 2; bw = 206; } }
+            _badge.At(mid - bw / 2, sh.Bottom - 48, bw, 45);
 
             Box c = l.Console; _console.At(c.X, c.Y, c.W, window.y - c.Y);
             float m = 14, top = l.ConsoleIsPanel ? 14 : 20; bool tapHere = l.Tap.Cy > c.Y && l.Tap.Cx > c.X && l.Tap.Cx < c.Right && l.Tap.Y < c.Y + 40;
@@ -84,7 +84,7 @@ namespace Elapsong
             _list.At(m, ly, c.W - m * 2, Mathf.Max(0, (l.ConsoleIsPanel ? c.H - foot : window.y - c.Y) - ly)); _list.contentContainer.style.paddingBottom = Mathf.Max(8, window.y - c.Bottom + 8);
             _tap.At(l.Tap.X, l.Tap.Y, l.Tap.W, l.Tap.H); _tapLabel.style.fontSize = l.Tap.W * .235f;
             if (_sheet != null) PlaceSheet(window, l);
-            _window = window;
+            _window = window; _root.EnableInClassList("large", window.x >= 700 && window.y >= 700);
         }
         Vector2 _window;
 
@@ -136,15 +136,15 @@ namespace Elapsong
             var badge = new Button(() => { if (_s.S.Rings[i].Owned) { _s.ToggleMute(i); OnFeel?.Invoke(HapticKind.Press, .5f); Refresh(); } }) { text = "", tooltip = "Mute " + p.voice }; badge.RemoveFromClassList("unity-button"); badge.Add(c, "badge"); Ui.Text(badge, p.prime.ToString(), "fill");
             VisualElement mid = Ui.Box(c, "grow"); mid.style.overflow = Overflow.Hidden; Label name = Ui.Text(mid, p.voice), sub = Ui.Text(mid, "", "small"); VisualElement leds = Ui.Box(mid, "leds"); var led = new VisualElement[10]; for (int k = 0; k < 10; k++) led[k] = Ui.Box(leds, "led");
             Key echo = null, buy = null;
-            echo = new Key(c, "", () => { if (_s.BuyEcho(i)) { OnFeel?.Invoke(HapticKind.Press, .8f); Refresh(); } }, "ECHO") { tooltip = "Add an echo to " + p.voice }; echo.style.width = 66; echo.style.height = 52;
-            buy = new Key(c, "", () => { if (_s.BuyLevels(i, Amount)) { OnFeel?.Invoke(HapticKind.Press, .6f); Refresh(); } }, "", true) { tooltip = "Buy levels of " + p.voice }; buy.style.width = 84; buy.style.height = 52;
+            echo = new Key(c, "", () => { if (_s.BuyEcho(i)) { OnFeel?.Invoke(HapticKind.Press, .8f); Refresh(); } }, "ECHO") { tooltip = "Add an echo to " + p.voice }; echo.style.width = 66; echo.style.height = 52; echo.style.flexShrink = 0;
+            buy = new Key(c, "", () => { if (_s.BuyLevels(i, Amount)) { OnFeel?.Invoke(HapticKind.Press, .6f); Refresh(); } }, "", true) { tooltip = "Buy levels of " + p.voice }; buy.style.width = 84; buy.style.height = 52; buy.style.flexShrink = 0; if (_l.Console.W < 330) { echo.style.width = 62; buy.style.width = 74; echo.style.paddingLeft = echo.style.paddingRight = buy.style.paddingLeft = buy.style.paddingRight = 3; echo.Main.style.fontSize = buy.Main.style.fontSize = 15; badge.style.width = badge.style.height = 38; badge.style.marginRight = 6; }
             _live.Add(() =>
             {
                 RingState r = _s.S.Rings[i]; Economy e = _s.Eco; badge.EnableInClassList("off", !r.Owned || r.Muted);
                 leds.Show(r.Owned); echo.Show(r.Owned && r.Echoes < 2 && (r.Echoes > 0 || _s.S.RunPulses > e.EchoCost(i) * .25)); 
                 if (!r.Owned) { sub.Set($"Hits every {p.prime} beats"); buy.Top.Set("ADD RING"); buy.Main.Set(Format.Price(p.unlockCost)); buy.Look(true, _s.S.Pulses >= p.unlockCost); return; }
                 double cost = e.BulkCost(i, Amount, out int n); bool first = i == 0 && !_s.S.Has(UnlockFlag.BuyRing1); buy.Show(!first);
-                sub.Set($"{(r.Muted ? "Muted  " : "")}Level {r.Level}   +{Format.Number(e.RingYield(i) * e.PrestigeMultiplier * e.Health)}");
+                sub.Set($"{(r.Muted ? "Muted · " : "")}Level {r.Level} · +{Format.Number(e.RingYield(i) * e.PrestigeMultiplier * e.Health)}");
                 buy.Top.Set($"+{n} LVL"); buy.Main.Set(Format.Price(cost)); buy.Look(true, _s.S.Pulses >= cost);
                 echo.Main.Set(Format.Price(e.EchoCost(i))); echo.Look(true, _s.S.Pulses >= e.EchoCost(i));
                 int lit = (int)Math.Floor((r.Level % _s.B.milestoneEvery) * 10.0 / _s.B.milestoneEvery + .001); for (int k = 0; k < 10; k++) led[k].EnableInClassList("on", k < lit);
@@ -155,7 +155,7 @@ namespace Elapsong
         void Upgrade(string title, Func<string> sub, Func<string> top, Func<double> cost, Func<bool> max, Func<bool> buy)
         {
             VisualElement c = Card(); VisualElement mid = Ui.Box(c, "grow"); Ui.Text(mid, title); Label l = Ui.Text(mid, "", "small wrap"); Key k = null;
-            k = new Key(c, "", () => { if (buy()) { OnFeel?.Invoke(HapticKind.Press, .7f); Refresh(); } }, "", true) { tooltip = title }; k.style.width = 92; k.style.height = 52;
+            k = new Key(c, "", () => { if (buy()) { OnFeel?.Invoke(HapticKind.Press, .7f); Refresh(); } }, "", true) { tooltip = title }; k.style.flexShrink = 0; k.style.width = 92; k.style.height = 52;
             _live.Add(() => { l.Set(sub()); bool m = max(); k.Top.Set(top()); k.Main.Set(m ? "MAX" : Format.Price(cost())); k.Look(!m, _s.S.Pulses >= cost()); });
         }
 
@@ -224,14 +224,14 @@ namespace Elapsong
             void Rebuild() { keep = sv.scrollOffset.y; OpenWorkshop(); var next = _sheet.Q<ScrollView>(); next.schedule.Execute(() => next.scrollOffset = new Vector2(0, keep)).StartingIn(16); }
             VisualElement hold = Ui.Box(b, "row"); hold.style.flexWrap = Wrap.Wrap; hold.style.marginTop = 6;
             for (int t = 0; t < 5; t++) if (g.TierCount[t] > 0) { VisualElement q = Ui.Box(hold, "chip on"); q.style.marginRight = 8; q.style.marginBottom = 4; Ui.Text(q, $"{Format.Number(g.Currency[t])} {_s.B.tiers[t].currency.ToUpperInvariant()}"); }
-            void Chip(VisualElement r, string text, bool on, Action a) { var c = new Button(a) { text = "" }; c.RemoveFromClassList("unity-button"); c.style.backgroundColor = StyleKeyword.Null; c.style.minHeight = 44; c.style.justifyContent = Justify.Center; c.style.backgroundColor = Color.clear; c.Add(r); VisualElement k = Ui.Box(c, on ? "chip on" : "chip"); Ui.Text(k, text); }
+            void Chip(VisualElement r, string text, bool on, Action a) { var c = new Button(a) { text = "" }; c.RemoveFromClassList("unity-button"); c.style.backgroundColor = StyleKeyword.Null; c.style.minHeight = 44; c.style.justifyContent = Justify.Center; c.style.backgroundColor = Color.clear; Ui.Add(c, r); VisualElement k = Ui.Box(c, on ? "chip on" : "chip"); Ui.Text(k, text); }
 
             Ui.Text(b, "GHOST REELS", "section");
             if (g.Reels.Count == 0) Ui.Text(b, "Bounce a run to archive it here.", "small");
             for (int i = g.Reels.Count - 1, shown = 0; i >= 0 && shown < 24; i--, shown++)
             {
                 GhostReel r = g.Reels[i]; VisualElement c = Ui.Box(b, "card well"); VisualElement ic = Ui.Icon(c, "reel"); ic.style.width = ic.style.height = 34; ic.style.marginRight = 10; ic.style.unityBackgroundImageTintColor = r.Muted ? new Color(.45f, .40f, .33f) : new Color(.93f, .80f, .55f);
-                VisualElement m = Ui.Box(c, "grow"); Ui.Text(m, $"Reel {r.Number:00}   {EventNames.Of(r.BestEvent)}"); Ui.Text(m, $"{string.Join(" · ", r.Primes)}   {r.Bpm:0} BPM   {Format.Number(r.Pulses)} pulses", "small"); Chip(c, r.Muted ? "MUTED" : "PLAYING", !r.Muted, () => { _s.ToggleReel(r); Rebuild(); });
+                VisualElement m = Ui.Box(c, "grow"); Ui.Text(m, $"Reel {r.Number:00} · {EventNames.Of(r.BestEvent)}"); Ui.Text(m, $"Rings to {r.Primes[r.Primes.Length - 1]} · {r.Bpm:0} BPM · {Format.Number(r.Pulses)} pulses", "small"); Chip(c, r.Muted ? "MUTED" : "PLAYING", !r.Muted, () => { _s.ToggleReel(r); Rebuild(); });
             }
             void Group(string title, CatalogItem[] items, Func<string> now, Action<string> use, Action<VisualElement, string> swatch)
             {
@@ -249,7 +249,7 @@ namespace Elapsong
 
         public void OpenAway(AwayReport a)
         {
-            VisualElement b = Sheet("WHILE YOU WERE AWAY", 420, 330, out _); Label n = Ui.Text(b, "+" + Format.Number(a.Earned), "lit center"); n.style.fontSize = 46; n.style.marginTop = 6; Ui.Text(b, "PULSES", "tiny center");
+            VisualElement b = Sheet("WHILE YOU WERE AWAY", 420, 296, out _); Label n = Ui.Text(b, "+" + Format.Number(a.Earned), "lit center"); n.style.fontSize = 46; n.style.marginTop = 6; Ui.Text(b, "PULSES", "tiny center");
             Label l = Ui.Text(b, $"The tape ran for {Format.Duration(a.Counted)}{(a.Seconds > a.Counted + 60 ? " and then reached its end" : "")}. Health went from {a.HealthBefore * 100:0}% to {a.HealthAfter * 100:0}%.", "small wrap center"); l.style.marginTop = 12; l.style.fontSize = 15;
             var k = new Key(b, "CONTINUE", CloseSheet); k.Look(true, true); k.style.height = 56; k.style.marginTop = 18;
         }

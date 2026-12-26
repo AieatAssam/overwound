@@ -33,7 +33,7 @@ namespace Elapsong
             ApplyAudioMode(file.Settings);
             Session = new Session(b, file, AudioSettings.outputSampleRate, Utc, NativeBridge.MonotonicSeconds);
 
-            Camera cam = Camera.main; _audio = cam.gameObject.AddComponent<AudioDriver>(); _audio.Silent = Device != null; _audio.Attach(Session.Synth);
+            Camera cam = Camera.main; _audio = cam.gameObject.AddComponent<AudioDriver>(); if (Device == null) _audio.Attach(Session.Synth); // previews run on frame time, not on the sound card
             Stage = new GameObject("Machine").AddComponent<StageView>(); Stage.Init(cam, StageAssets.Load()); Stage.Dial.Sync(Session.S, b, true); ApplyLook();
 
             _panel = Instantiate(Resources.Load<PanelSettings>("UI/Panel")); _doc = gameObject.AddComponent<UIDocument>(); _doc.panelSettings = _panel;
@@ -47,13 +47,14 @@ namespace Elapsong
         CatalogItem _pendingGrant;
 
         static long Utc => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        static float Dt => Device != null ? Time.deltaTime : Time.unscaledDeltaTime;
         static double Host => Time.unscaledTimeAsDouble;
 
         // ---- frame ----
         void Update()
         {
-            float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
-            Session.Tick(Device != null ? Time.timeAsDouble : Host, AudioSettings.dspTime, Time.unscaledDeltaTime);
+            float dt = Mathf.Min(Dt, .1f);
+            Session.Tick(Device != null ? Time.timeAsDouble : Host, AudioSettings.dspTime, Dt);
             Place(false);
             if (!_reduceMotion && SystemInfo.supportsAccelerometer)
             {
@@ -80,7 +81,7 @@ namespace Elapsong
             if (!console) i.Detent = Detent.Peek;
             Layout rest = LayoutSolver.Solve(i); float want = i.Detent == Detent.Peek ? rest.DrawerPeek : i.Detent == Detent.Half ? rest.DrawerHalf : rest.DrawerFull;
             if (_drawer < 0 || !_placed || rest.ConsoleIsPanel) _drawer = want;
-            else if (!_dragging && _drawer != want) { float dt = Mathf.Min(Time.unscaledDeltaTime, .05f); _drawer = Mathf.SmoothDamp(_drawer, want, ref _drawerV, .11f, 9999, dt); if (Mathf.Abs(_drawer - want) < .3f) { _drawer = want; _drawerV = 0; } }
+            else if (!_dragging && _drawer != want) { float dt = Mathf.Min(Dt, .05f); _drawer = Mathf.SmoothDamp(_drawer, want, ref _drawerV, .11f, 9999, dt); if (Mathf.Abs(_drawer - want) < .3f) { _drawer = want; _drawerV = 0; } }
             int key = HashCode.Combine(px, scale, i.SafeTop + i.SafeBottom * 7 + i.SafeLeft * 31, _drawer, HashCode.Combine(console, i.ShowWaterfall, i.LeftHanded, s.Has(UnlockFlag.Meter)));
             if (!force && _placed && key == _layoutKey) return;
             _layoutKey = key; _placed = true; _scale = scale; _window = new Vector2(i.Width, i.Height); _panel.scaleMode = PanelScaleMode.ConstantPixelSize; _panel.scale = scale;

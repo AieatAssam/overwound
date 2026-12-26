@@ -86,7 +86,7 @@ namespace Elapsong.Core
             float room = h - hud - steady - Gap * 2;
             float shelf = mini ? 0 : regular ? 56 : 40;
             float widest = regular ? w - 96 : mini ? w - 16 : w * .85f;
-            float d = Math.Min(Math.Min(widest, room - shelf), MaxDial);
+            float d = Math.Min(Math.Min(widest, room - shelf - (regular ? 14 : 0)), MaxDial);
             float rest = room - shelf - d;
             const float minFall = 84;
             if (i.ShowWaterfall && !mini && rest < minFall)
@@ -118,7 +118,7 @@ namespace Elapsong.Core
         static void Wide(in LayoutInput i, float w, float h, float text, ref Layout o)
         {
             o.ConsoleIsPanel = true;
-            float p = w >= 700 ? Clamp(300, .34f * w, 420) : Clamp(264, .44f * w, 300);
+            float p = w >= 700 ? Clamp(300, (h < 480 ? .40f : .34f) * w, 420) : Clamp(264, .44f * w, 300);
             p = Math.Min(w * .5f, p * (1 + (text - 1) * .4f));
             float stage = w - p, left = i.LeftHanded ? i.SafeLeft + p : i.SafeLeft;
             o.Console = new Box(i.LeftHanded ? i.SafeLeft : i.SafeLeft + stage, i.SafeTop, p, h);
@@ -141,8 +141,10 @@ namespace Elapsong.Core
             float cx = i.LeftHanded ? left + stage - 20 - t / 2 : left + 20 + t / 2;
             float cy = i.SafeTop + h - (fall > 0 ? fall + 20 : 20) - t / 2;
             float dx = cx - o.Dial.Cx, dy = cy - o.Dial.Cy;
-            bool clear = Math.Sqrt(dx * dx + dy * dy) >= d / 2 + t / 2 + 8;
-            if (!clear) { cx = o.Console.Cx; cy = i.SafeTop + h - 16 - t / 2; }
+            bool clear = Math.Sqrt(dx * dx + dy * dy) >= d / 2 + t / 2 + 8, tall = h >= 760;
+            // A tall console has room for a large key at its foot, which is also where a hand holding the tablet rests.
+            if (tall) t = 124;
+            if (!clear || tall) { cx = o.Console.Cx; cy = i.SafeTop + h - (tall ? 34 : 16) - t / 2; }
             o.Tap = new Box(cx - t / 2, cy - t / 2, t, t);
         }
     }

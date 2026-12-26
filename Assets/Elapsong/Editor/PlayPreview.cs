@@ -49,7 +49,7 @@ namespace Elapsong.EditorTools
 
             public static void Begin()
             {
-                Result = "ok"; float[] f = Floats(PreviewServer.Arg("frames", "240,1,1")); _first = (int)f[0]; _count = (int)f[1]; _step = (int)f[2];
+                Result = "ok"; Time.captureFramerate = int.Parse(PreviewServer.Arg("fps", "60")); float[] f = Floats(PreviewServer.Arg("frames", "240,1,1")); _first = (int)f[0]; _count = (int)f[1]; _step = (int)f[2];
                 _name = PreviewServer.Arg("name", "play"); _dir = PreviewServer.Arg("out", "Builds/preview"); Directory.CreateDirectory(_dir);
                 _i = -3; _last = -1; _app = null; EditorApplication.update += Step;
             }
@@ -62,9 +62,9 @@ namespace Elapsong.EditorTools
                 {
                     if (_app == null) { _app = UnityEngine.Object.FindAnyObjectByType<AppRoot>(); Camera.main.targetTexture = _frame; }
                     _i++; if (_i < 0) return;
-                    if (_i == 0) foreach (string a in PreviewServer.Arg("do", "").Split(';')) Act(_app, a);
+                    if (_i == 0) foreach (string a in PreviewServer.Arg("do", "").Split('+')) Act(_app, a);
                     if (_i >= _first && (_i - _first) % _step == 0) Save(Path.Combine(_dir, _count == 1 ? _name + ".png" : $"{_name}_{(_i - _first) / _step:000}.png"));
-                    foreach (string a in PreviewServer.Arg("at" + _i, "").Split(';')) Act(_app, a);
+                    foreach (string a in PreviewServer.Arg("at" + _i, "").Split('+')) Act(_app, a);
                     if (_i < _first + (_count - 1) * _step) return;
                     Debug.Log($"[Elapsong] beat {_app.Session.Beat:F3} pulses {_app.Session.S.Pulses:F0} class {_app.Layout.Class} dial {_app.Layout.Dial.W:F0} fall {_app.Layout.Waterfall.H:F0}");
                 }
