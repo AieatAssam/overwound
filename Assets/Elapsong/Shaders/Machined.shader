@@ -33,8 +33,6 @@ Shader "Elapsong/Machined"
             #pragma fragment frag
             #pragma target 3.5
             #pragma multi_compile_instancing
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_local_fragment _GRAIN_NONE _GRAIN_TURNED _GRAIN_BRUSHED
             #pragma multi_compile_local_fragment _ _WOOD
             #include "Surface.hlsl"
@@ -95,7 +93,7 @@ Shader "Elapsong/Machined"
                     float h0 = Pebble(q); s.N = normalize(s.N + float3(Pebble(q + e.xy) - h0, Pebble(q + e.yx) - h0, 0) * _Bump * -9);
                 }
                 s.emission = _Emission.rgb * lerp(1, i.col.g, _Emission.a);
-                float3 col = LightSurface(s, KeyShadow(i.ws + s.geomN * .002)) * _Lift * _StudioTilt.z;
+                float3 col = LightSurface(s, KeyShadow(i.ws, s.geomN, i.cs.xy)) * _Lift * _StudioTilt.z;
                 return float4(Dithered(col, i.cs.xy), 1);
             }
             ENDHLSL

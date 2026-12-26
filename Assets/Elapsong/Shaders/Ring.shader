@@ -28,8 +28,6 @@ Shader "Elapsong/Ring"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Surface.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseColor, _Radii, _Beats, _Lamp, _LampColor;
@@ -103,7 +101,7 @@ Shader "Elapsong/Ring"
                     s.spread *= 1 - onBevel * .8;
                     open = saturate(.5 - d / px) * face * _WindowDepth;
                 }
-                float shadow = KeyShadow(i.ws + s.geomN * .002);
+                float shadow = KeyShadow(i.ws, s.geomN, i.cs.xy);
 
                 // Lamps: a bar in the notch, hollow eyes on the echo spokes.
                 float2 q0 = AtBeat(p, 0);
@@ -132,12 +130,13 @@ Shader "Elapsong/Ring"
                 float nh = min(half1 * .50, _Radii.z * .95);
                 float2 nuv = qn / nh * .5 + .5;
                 float ink = 0, lip = 0;
+                float2 dx = ddx(qn) / nh * .5 * float2(1, .125), dy = ddy(qn) / nh * .5 * float2(1, .125);
                 if (all(abs(nuv - .5) < .5))
                 {
                     float2 cell = float2(nuv.x, (7 - _Radii.w + nuv.y) / 8);
-                    float2 dx = ddx(qn) / nh * .5, dy = ddy(qn) / nh * .5;
-                    ink = SAMPLE_TEXTURE2D(_Numerals, sampler_Numerals, cell).r;
-                    lip = SAMPLE_TEXTURE2D(_Numerals, sampler_Numerals, cell + float2(0, .055 / 8)).r;
+                    
+                    ink = SAMPLE_TEXTURE2D_GRAD(_Numerals, sampler_Numerals, cell, dx, dy).r;
+                    lip = SAMPLE_TEXTURE2D_GRAD(_Numerals, sampler_Numerals, cell + float2(0, .055 / 8), dx, dy).r;
                 }
                 ink *= step(0, _Radii.w) * face * (_Beats.x < 4 && _Beats.w > .5 ? 0 : 1); lip *= step(0, _Radii.w); lip *= _Beats.x < 4 && _Beats.w > .5 ? 0 : 1; lip = saturate(lip * face - ink);
                 s.base = lerp(s.base, s.base * .10, ink); s.rough = lerp(s.rough, .6, ink); s.ao *= 1 - ink * .5;

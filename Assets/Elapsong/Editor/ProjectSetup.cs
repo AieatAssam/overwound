@@ -49,8 +49,8 @@ namespace Elapsong.EditorTools
             pipeline.shadowCascadeCount = 1;
             pipeline.mainLightShadowmapResolution = 2048;
             var so = new SerializedObject(pipeline);
-            so.FindProperty("m_MainLightShadowsSupported").boolValue = true;
-            so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            so.FindProperty("m_MainLightShadowsSupported").boolValue = false;
+            so.FindProperty("m_SoftShadowsSupported").boolValue = false;
             so.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.High;
             so.FindProperty("m_AdditionalLightsRenderingMode").intValue = (int)LightRenderingMode.Disabled;
             so.ApplyModifiedPropertiesWithoutUndo();

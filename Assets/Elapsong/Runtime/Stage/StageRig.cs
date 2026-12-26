@@ -15,7 +15,7 @@ namespace Elapsong
         public Vector2 Size { get; private set; }  // world units
         /// <summary>Panel point the camera stands in front of: the dial, so the needle and the marks behind it line up.</summary>
         public Vector2 Focus { get; set; }
-        Light _key;
+        KeyShadows _shadows;
         static readonly int Tilt = Shader.PropertyToID("_StudioTilt"), Centre = Shader.PropertyToID("_StudioCentre");
 
         public static Vector3 At(float xPoints, float yPoints, float z = 0) => new Vector3(xPoints / Unit, -yPoints / Unit, z);
@@ -26,10 +26,8 @@ namespace Elapsong
             cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.allowHDR = true; cam.allowMSAA = true;
             cam.nearClipPlane = 6; cam.farClipPlane = 17;
             var data = cam.GetUniversalAdditionalCameraData();
-            data.renderPostProcessing = true; data.renderShadows = true; data.antialiasing = AntialiasingMode.None;
-            _key = new GameObject("Key light").AddComponent<Light>();
-            _key.transform.SetParent(transform, false);
-            _key.type = LightType.Directional; _key.shadows = LightShadows.Soft; _key.shadowStrength = 1; _key.shadowBias = .02f; _key.shadowNormalBias = .1f;
+            data.renderPostProcessing = true; data.renderShadows = false; data.antialiasing = AntialiasingMode.None;
+            _shadows = gameObject.AddComponent<KeyShadows>(); _shadows.Init(cam);
 
             var volume = gameObject.AddComponent<Volume>(); volume.isGlobal = true;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>(); volume.sharedProfile = profile;
@@ -47,11 +45,11 @@ namespace Elapsong
             var mid = new Vector3(Size.x * .5f, -Size.y * .5f, 0);
             Vector3 eye = new Vector3(Focus.x, Focus.y, 0) + new Vector3(tilt.x * .55f, tilt.y * .55f, -Distance);
             Cam.transform.SetPositionAndRotation(eye, Quaternion.identity);
-            Cam.nearClipPlane = Distance - Mathf.Clamp(Mathf.Min(Size.x, Size.y) * .62f, 1.5f, 5); Cam.farClipPlane = Distance + 1.5f; // a shallow slab keeps the shadow map sharp
+            Cam.nearClipPlane = Distance - Mathf.Clamp(Mathf.Min(Size.x, Size.y) * .62f, 1.5f, 5); Cam.farClipPlane = Distance + 1.5f;
             float n = Cam.nearClipPlane, k = n / Distance;
             Cam.projectionMatrix = Matrix4x4.Frustum((0 - eye.x) * k, (Size.x - eye.x) * k, (-Size.y - eye.y) * k, (0 - eye.y) * k, n, Cam.farClipPlane);
             var from = new Vector3(-3.6f + tilt.x * 2.4f, 5.6f + tilt.y * 2.4f, -7.5f);
-            _key.transform.rotation = Quaternion.LookRotation(-from);
+            _shadows.Aim(from, Size);
             Shader.SetGlobalVector(Tilt, new Vector4(tilt.x, tilt.y, level, time));
             Shader.SetGlobalVector(Centre, new Vector4(mid.x, mid.y, Size.x * .5f, Size.y * .5f));
         }

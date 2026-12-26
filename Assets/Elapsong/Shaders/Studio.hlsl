@@ -92,16 +92,37 @@ void StudioDiffuse(float3 p, float3 n, out float3 key, out float3 fill)
     fill += lerp(float3(0.040, 0.032, 0.027), float3(0.10, 0.092, 0.084), n.y * 0.5 + 0.5);
 }
 
-float KeyShadow(float3 positionWS)
-{
-    float4 c = TransformWorldToShadowCoord(positionWS);
-    return MainLightRealtimeShadow(c);
-}
 
 // Interleaved gradient noise: breaks up banding on the large dark gradients.
 float Dither(float2 px) { return frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715)))) - 0.5; }
 // The picture is still linear here, so the noise is scaled to stay near one step of the finished 8-bit image.
 float3 Dithered(float3 c, float2 px) { float l = max(dot(max(c, 0), 0.333), 1e-5); return c + Dither(px) * max(0.06, 1.7 * pow(l, 0.58)) / 255.0; }
+
+// Shadow of the key light. The softbox has a size, so the penumbra widens with the distance between an edge and what it shades.
+TEXTURE2D_SHADOW(_KeyMap);
+float4x4 _KeyMatrix; float4 _KeyInfo, _KeyRight, _KeyUp, _KeyTo; // info: map widths per unit in x and y, depth per unit, texel
+float KeyShadow(float3 ws, float3 n, float2 px)
+{
+    float3 c = mul(_KeyMatrix, float4(ws, 1)).xyz;
+    if (any(c.xy < 0) || any(c.xy > 1)) return 1;
+    // Slope of the shaded surface as the light sees it, so a wide filter does not shade the surface with itself.
+    float3 nl = float3(dot(n, _KeyRight.xyz), dot(n, _KeyUp.xyz), max(dot(n, _KeyTo.xyz), .25)); float2 slope = -nl.xy / nl.z;
+    float turn = (Dither(px) + .5) * TWO_PI, s0, c0; sincos(turn, s0, c0); float2x2 spin = float2x2(c0, -s0, s0, c0);
+    float sum = 0, count = 0; const float reach = .065;
+    [unroll] for (int i = 0; i < 12; i++)
+    {
+        float r = sqrt((i + .5) / 12.0) * reach, s, k; sincos(i * 2.39996, s, k); float2 o = mul(spin, float2(k, s)) * r;
+        float z = SAMPLE_TEXTURE2D_LOD(_KeyMap, sampler_PointClamp, c.xy + o * _KeyInfo.xy, 0).r;
+        float gap = (z - c.z) / _KeyInfo.z - dot(o, slope); if (gap > .012) { sum += gap; count++; }
+    }
+    float wide = clamp(count > 0 ? sum / count * .13 : .02, 1.6 * _KeyInfo.w / _KeyInfo.x, .062), lit = 0;
+    [unroll] for (int j = 0; j < 14; j++)
+    {
+        float r = sqrt((j + .5) / 14.0) * wide, s, k; sincos(j * 2.39996, s, k); float2 o = mul(spin, float2(k, s)) * r;
+        lit += SAMPLE_TEXTURE2D_SHADOW(_KeyMap, sampler_LinearClampCompare, float3(c.xy + o * _KeyInfo.xy, c.z + (dot(o, slope) + .006 + r * .1) * _KeyInfo.z));
+    }
+    return lit / 14.0;
+}
 
 float3 Fresnel(float3 f0, float c) { float m = 1 - saturate(c); float m2 = m * m; return f0 + (1 - f0) * (m2 * m2 * m); }
 
