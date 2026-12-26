@@ -3,7 +3,7 @@ using System.Threading;
 
 namespace Elapsong.Core
 {
-    public enum SynthCommandKind : byte { SetRing, SetBpm, Seek, SetVolume }
+    public enum SynthCommandKind : byte { SetRing, SetBpm, Seek, SetVolume, SetWear, SetKit, SetMix }
 
     public struct SynthCommand
     {
@@ -16,6 +16,10 @@ namespace Elapsong.Core
         public static SynthCommand Bpm(double bpm) => new SynthCommand { Kind = SynthCommandKind.SetBpm, Value = bpm };
         public static SynthCommand SeekTo(double beat, int serial) => new SynthCommand { Kind = SynthCommandKind.Seek, Value = beat, Serial = serial };
         public static SynthCommand Volume(double v) => new SynthCommand { Kind = SynthCommandKind.SetVolume, Value = v };
+        public static SynthCommand Wear(double w) => new SynthCommand { Kind = SynthCommandKind.SetWear, Value = w };
+        public static SynthCommand Kit(DrumKit k) => new SynthCommand { Kind = SynthCommandKind.SetKit, Ring = (int)k };
+        /// <summary>Levels of the hiss (0 to 2) and of the ghost reels (0 to 1).</summary>
+        public static SynthCommand Mix(double hiss, double reels) => new SynthCommand { Kind = SynthCommandKind.SetMix, Value = hiss, Prime = (int)(reels * 1000) };
         public static SynthCommand SetRing(int ring, int prime, bool enabled, int echo1, int echo2) =>
             new SynthCommand { Kind = SynthCommandKind.SetRing, Ring = ring, Prime = prime, Enabled = enabled, Echo1 = echo1, Echo2 = echo2 };
     }
@@ -48,6 +52,10 @@ namespace Elapsong.Core
         int _seekSerial;
         float _volume = 0.8f, _volumeNow = 0.8f;
 
+        readonly TapeChain _tape;
+        GhostTape _ghosts; // swapped whole by the main thread
+        DrumKit _kit; float _reels = 0.7f, _reelsNow;
+
         int _version;
         ClockSnapshot _snapshot;
 
@@ -55,8 +63,11 @@ namespace Elapsong.Core
         {
             _segment = new BeatSegment(0, startBeat, bpm, sampleRate);
             _nextBeat = FirstBeat(startBeat);
+            _tape = new TapeChain(sampleRate);
         }
 
+        public TapeChain Tape => _tape;
+        public void SetGhosts(GhostTape g) => Volatile.Write(ref _ghosts, g);
         public double SampleRate => _segment.SampleRate;
 
         // ---- main thread ----
@@ -119,26 +130,39 @@ namespace Elapsong.Core
                 else continue;
                 bool echo = phase != 0;
                 uint seed = unchecked((uint)beat * 2654435761u + (uint)i * 40503u);
-                _voices[echo ? i + MaxRings : i].Trigger((VoiceKind)(i % 6), echo, 0.5f, _segment.SampleRate, seed);
+                _voices[echo ? i + MaxRings : i].Trigger((VoiceKind)i, echo, 0.5f, _segment.SampleRate, seed, _kit);
             }
+            int hits = 0; for (int m = primes | echoes; m != 0; m &= m - 1) hits++;
+            if (hits >= 2) _tape.Duck();
             if ((primes | echoes) != 0)
                 _onsets.TryEnqueue(new OnsetEvent { Beat = beat, Sample = _sample, PrimeMask = primes, EchoMask = echoes });
         }
 
         void Mix(float[] data, int channels, int from, int to)
         {
+            GhostTape ghosts = Volatile.Read(ref _ghosts);
             for (int f = from; f < to; f++)
             {
-                float y = 0;
+                float dry = 0, room = 0;
                 for (int v = 0; v < _voices.Length; v++)
-                    if (_voices[v].Active) y += _voices[v].Next();
+                {
+                    if (!_voices[v].Active) continue;
+                    float x = _voices[v].Next();
+                    dry += x; room += x * RoomSend[v & 7];
+                }
+                _reelsNow += (_reels - _reelsNow) * 0.0005f;
+                float ghost = ghosts != null ? ghosts.Next(_segment.SampleRate) * _reelsNow : 0;
+                _tape.Process(dry, room, ghost, out float l, out float r);
                 _volumeNow += (_volume - _volumeNow) * 0.002f;
-                y *= _volumeNow;
-                y = (float)(0.98 * Math.Tanh(y / 0.98));
+                l *= _volumeNow; r *= _volumeNow;
                 int o = f * channels;
-                for (int c = 0; c < channels; c++) data[o + c] += y;
+                if (channels == 1) data[o] += (l + r) * 0.5f;
+                else { data[o] += l; data[o + 1] += r; }
             }
         }
+
+        // How much of each voice reaches the room. The sub stays dry so the low end keeps its shape.
+        static readonly float[] RoomSend = { 0.50f, 0.06f, 0.45f, 0.30f, 0.60f, 0.22f, 0.70f, 0.20f };
 
         void Apply(in SynthCommand c)
         {
@@ -155,6 +179,9 @@ namespace Elapsong.Core
                     _nextBeat = FirstBeat(c.Value);
                     _seekSerial = c.Serial;
                     break;
+                case SynthCommandKind.SetWear: _tape.SetWear((float)c.Value); break;
+                case SynthCommandKind.SetKit: _kit = (DrumKit)c.Ring; break;
+                case SynthCommandKind.SetMix: _tape.SetHissLevel((float)c.Value); _reels = c.Prime / 1000f; break;
                 case SynthCommandKind.SetVolume:
                     _volume = (float)c.Value;
                     break;
@@ -166,6 +193,7 @@ namespace Elapsong.Core
             double beat = _segment.BeatAt(_sample);
             _segment = new BeatSegment(_sample, beat, _segment.Bpm, rate);
             for (int v = 0; v < _voices.Length; v++) _voices[v].Stop();
+            _tape.Configure(rate);
         }
 
         void Publish(double dspTime)

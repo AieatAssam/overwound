@@ -22,6 +22,7 @@ namespace Elapsong.EditorTools
             ConfigurePlayer();
             ConfigureTextures();
             ConfigureStageAssets();
+            ConfigureInterface();
             BuildScene();
             AssetDatabase.SaveAssets();
             Debug.Log("[Elapsong] project configured");
@@ -92,6 +93,20 @@ namespace Elapsong.EditorTools
             }
             Set("walnut_albedo", true, true, 2048); Set("walnut_detail", false, true, 2048); Set("streaks", false, true, 1024, TextureImporterCompression.Uncompressed);
             Set("meter_face", true, false, 1024); Set("numerals", false, false, 2048); Set("drum_digits", false, false, 2048); Set("drum_suffix", false, false, 4096);
+        }
+
+        static void ConfigureInterface()
+        {
+            const string dir = "Assets/Elapsong/Resources/UI/";
+            foreach (string g in AssetDatabase.FindAssets("t:Texture2D", new[] { dir.TrimEnd('/') }))
+            {
+                if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) is TextureImporter t)) continue;
+                t.textureType = TextureImporterType.GUI; t.mipmapEnabled = false; t.npotScale = TextureImporterNPOTScale.None; t.alphaIsTransparency = true; t.textureCompression = TextureImporterCompression.Uncompressed; t.wrapMode = TextureWrapMode.Clamp; t.SaveAndReimport();
+            }
+            if (!File.Exists(dir + "Theme.tss")) { File.WriteAllText(dir + "Theme.tss", "@import url(\"unity-theme://default\");\n"); AssetDatabase.ImportAsset(dir + "Theme.tss"); }
+            var p = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(dir + "Panel.asset");
+            if (p == null) { p = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>(); AssetDatabase.CreateAsset(p, dir + "Panel.asset"); }
+            p.themeStyleSheet = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>(dir + "Theme.tss"); p.scaleMode = UnityEngine.UIElements.PanelScaleMode.ConstantPixelSize; EditorUtility.SetDirty(p);
         }
 
         const string StageAssetsPath = "Assets/Elapsong/Resources/StageAssets.asset";

@@ -120,3 +120,29 @@ namespace Elapsong.Tests
         }
     }
 }
+
+namespace Elapsong.Tests
+{
+    public class SynthOutputTests
+    {
+        [Test]
+        public void EveryKitAndGhostsStayFiniteLoudEnoughAndBelowFullScale([Values] Elapsong.Core.DrumKit kit)
+        {
+            var b = Elapsong.Core.Balance.Default(); var s = new Elapsong.Core.PolyrhythmSynth(24000, 240, 1);
+            for (int i = 0; i < 8; i++) s.Send(Elapsong.Core.SynthCommand.SetRing(i, b.rings[i].prime, true, b.rings[i].echo1Beat, b.rings[i].echo2Beat));
+            s.Send(Elapsong.Core.SynthCommand.Kit(kit)); s.Send(Elapsong.Core.SynthCommand.Wear(.4)); s.Send(Elapsong.Core.SynthCommand.Volume(1));
+            var reels = new System.Collections.Generic.List<Elapsong.Core.GhostReel>();
+            for (int i = 0; i < 3; i++) reels.Add(new Elapsong.Core.GhostReel { Bpm = 100 + 20 * i, Health = .6, Primes = new[] { 3, 5, 7 }, Echoes = new[] { 2, 1, 0 }, Seed = 7 });
+            s.SetGhosts(Elapsong.Core.GhostTape.Render(reels, b, kit));
+            var data = new float[2048]; float peak = 0; double sum = 0; int n = 0;
+            for (int k = 0; k < 24000 * 8 / 1024; k++)
+            {
+                System.Array.Clear(data, 0, data.Length); s.Render(data, 2, k * 1024 / 24000.0, 24000);
+                foreach (float x in data) { Assert.IsFalse(float.IsNaN(x) || float.IsInfinity(x)); peak = System.Math.Max(peak, System.Math.Abs(x)); sum += x * x; n++; }
+            }
+            double rms = 20 * System.Math.Log10(System.Math.Sqrt(sum / n));
+            TestContext.WriteLine($"{kit}: peak {peak:F3}, rms {rms:F1} dB");
+            Assert.Less(peak, .99f); Assert.That(rms, Is.InRange(-34, -9));
+        }
+    }
+}

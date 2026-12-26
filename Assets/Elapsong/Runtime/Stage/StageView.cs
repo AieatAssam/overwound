@@ -13,6 +13,10 @@ namespace Elapsong
         public CounterView Pulses { get; private set; }
         public CounterView Bpm { get; private set; }
         public Box MeterBox { get; private set; }
+        public Box CounterBox { get; private set; }
+        public Box BpmBox { get; private set; }
+
+        public void ApplyLook(string faceplate, string theme) { Looks.Panel(_wood.GetComponent<MeshRenderer>().sharedMaterial, faceplate); Looks.Scope(Waterfall.Material, theme); }
 
         Materials _m; StageAssets _a; readonly MeshKit _kit = new MeshKit();
         Material _gunmetal, _champagne, _black, _screw, _glow, _meterMat, _keyCap, _glass;
@@ -112,8 +116,8 @@ namespace Elapsong
 
             float ch = Mathf.Min(38, h.H * .50f); if (l.Class == LayoutClass.Regular || (l.ConsoleIsPanel && window.y > 600)) ch = 44;
             float cy = h.Y + (h.H < 60 ? h.H * .46f : h.H * .40f);
-            Pulses.Place(new Vector2(h.X + 16 + ch * 2.15f, cy), new Vector2(ch * 4.3f, ch), plate);
-            Bpm.Place(new Vector2(h.Right - 16 - ch * .95f, cy), new Vector2(ch * 1.9f, ch), plate);
+            CounterBox = new Box(h.X + 16, cy - ch / 2, ch * 4.3f, ch); BpmBox = new Box(h.Right - 16 - ch * 1.9f, cy - ch / 2, ch * 1.9f, ch);
+            Pulses.Place(new Vector2(CounterBox.Cx, cy), new Vector2(CounterBox.W, ch), plate); Bpm.Place(new Vector2(BpmBox.Cx, cy), new Vector2(BpmBox.W, ch), plate);
         }
 
         /// <summary>Puts the meter in the shelf below the dial.</summary>
@@ -135,7 +139,7 @@ namespace Elapsong
         public void Celebrate(float strength, float rays) { _age = 0; _strength = strength; _rays = rays; }
         public void PressKey(bool down) => _press = down ? 1 : Mathf.Min(_press, .99f);
 
-        public void Pose(double beat, GameState s, Balance b, float health, float dt, bool keyLit)
+        public void Pose(double beat, GameState s, Balance b, float health, float dt, int streak, float keyGlow)
         {
             Dial.Pose(beat, s, b, dt);
             if (_layout.Waterfall.W > 0) { Vector3 c = StageRig.At(_fall.Cx, _fall.Cy); Waterfall.Pose(new Vector2(c.x, c.y), new Vector2(_fall.W - 6, _fall.H - 6) / 200, dt); }
@@ -153,7 +157,7 @@ namespace Elapsong
             Vector3 at = StageRig.At(t.Cx, t.Cy, -base0);
             _keyRing.transform.localPosition = at; _keyRing.transform.localScale = Vector3.one * r;
             _key.transform.localPosition = at + new Vector3(0, 0, _press * r * .10f); _key.transform.localScale = Vector3.one * r;
-            _keyCap.SetColor(Emission, new Color(.9f, .38f, .10f, 0) * (keyLit ? .10f + .8f * _press : .3f * _press));
+            _keyCap.SetColor(Emission, new Color(.95f, .40f, .08f, 0) * (.10f * streak + .55f * keyGlow + .10f * _press));
         }
 
         static bool Inside(in Box a, in Box b) => a.Cx > b.X && a.Cx < b.Right && a.Cy > b.Y && a.Cy < b.Bottom;

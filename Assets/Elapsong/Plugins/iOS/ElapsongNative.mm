@@ -258,6 +258,8 @@ static void ElsObserveAudio(void)
 
 extern "C" {
 
+float Elapsong_ScreenScale(void) { return (float)UIScreen.mainScreen.nativeScale; }
+
 double Elapsong_MonotonicSeconds(void)
 {
     return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) * 1e-9; // includes sleep

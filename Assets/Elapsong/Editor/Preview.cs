@@ -44,7 +44,7 @@ namespace Elapsong.EditorTools
                         }
                         if (k >= big) { stage.Celebrate(1 + (k - 3) * .25f, k >= 5 ? 1 : 0); stage.Waterfall.Align(1); }
                     }
-                    stage.Pose(t + dt * bps, s, b, .82f, dt, true);
+                    stage.Pose(t + dt * bps, s, b, .82f, dt, 1, 0);
                 }
                 stage.Pulses.Set(p.Length > 6 ? double.Parse(p[6]) : 12480.95, 0, true); stage.Bpm.Set(120, 0, true);
                 Shot(cam, (int)(w * scale), (int)(h * scale), Path.Combine(dir, name + ".png"));

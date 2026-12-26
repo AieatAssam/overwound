@@ -2,7 +2,8 @@ using System;
 
 namespace Elapsong.Core
 {
-    public enum VoiceKind { Woodblock, SubKick, Rimshot, BrushedHat, GlassMarimba, AnalogPulse }
+    public enum VoiceKind { Woodblock, SubKick, Rimshot, BrushedHat, GlassMarimba, AnalogPulse, TapeBell, LowReed }
+    public enum DrumKit { Studio, Modular, Glass, Mellotron }
 
     /// <summary>One procedural percussion voice. All coefficients are set on trigger; Next() is per sample.</summary>
     public struct PercussionVoice
@@ -22,7 +23,7 @@ namespace Elapsong.Core
 
         static float Decay(double seconds, double fs) => (float)Math.Exp(-6.9078 / (seconds * fs)); // to -60 dB
 
-        public void Trigger(VoiceKind kind, bool echo, float gain, double fs, uint seed)
+        public void Trigger(VoiceKind kind, bool echo, float gain, double fs, uint seed, DrumKit kit = DrumKit.Studio)
         {
             double pitch = echo ? 2.0 : 1.0;           // echoes sit an octave up
             float g = echo ? gain * 0.5f : gain;       // and 6 dB down
@@ -41,8 +42,23 @@ namespace Elapsong.Core
                     f1 = 0; a1 = 0; t1 = 0.01; noise = 0.55f; noiseT = 0.085; hp = echo ? 7000 : 5000; lp = 12000; break;
                 case VoiceKind.GlassMarimba:
                     f1 = 660; f2 = 2640; a1 = 0.6f; a2 = 0.22f; t1 = 0.42; t2 = 0.12; break;
+                case VoiceKind.TapeBell:
+                    f1 = 784; f2 = 2163; a1 = 0.42f; a2 = 0.20f; t1 = 0.95; t2 = 0.40; noise = 0.04f; noiseT = 0.003; break;
+                case VoiceKind.LowReed:
+                    f1 = 98; f2 = 196.4; a1 = 0.42f; a2 = 0.30f; t1 = 0.55; t2 = 0.42; drive = 1.8f; lp = 1400; break;
                 default: // AnalogPulse
                     f1 = 130; f2 = 131.1; a1 = 0.5f; a2 = 0.3f; t1 = 0.30; t2 = 0.30; drive = 3f; lp = 900; break;
+            }
+            double attack = 0.0005;
+            bool tonal = f1 > 0;
+            switch (kit)
+            {
+                case DrumKit.Modular: // short, bright, driven
+                    drive = Math.Max(drive, 2.2f); a1 *= 0.72f; a2 *= 0.8f; f2 = f2 > 0 ? f1 * 1.5 : 0; sweep += tonal ? f1 * 0.7 : 0; sweepT = Math.Max(sweepT, 0.03); t1 *= 1.15; break;
+                case DrumKit.Glass: // struck glass and stoneware: long, inharmonic, little noise
+                    if (tonal) { f1 = Math.Max(f1, 220); f2 = f1 * 2.76; a1 *= 0.75f; a2 = 0.24f; t1 = Math.Max(0.30, t1 * 1.6); t2 = 0.12; sweep = 0; lp = 0.45 * fs; } noise *= 0.5f; break;
+                case DrumKit.Mellotron: // every note is itself a worn tape loop
+                    if (tonal) { f2 = f1 * 1.004; a2 = a1 * 0.7f; t1 = Math.Max(0.22, t1 * 1.35); t2 = t1; sweep = 0; } attack = 0.012; lp = Math.Min(lp, 2600); noise *= 0.7f; break;
             }
             double ny = 0.45 * fs;
             _p1 = 0; _p2 = 0;
@@ -53,7 +69,7 @@ namespace Elapsong.Core
             _hpCoef = (float)Math.Exp(-Tau * Math.Min(hp, ny) / fs);
             _lpCoef = (float)(1 - Math.Exp(-Tau * Math.Min(lp * (echo ? 1.5 : 1), ny) / fs));
             _hpX = _hpY = _lp = 0;
-            _attack = 0; _attackStep = (float)(1.0 / Math.Max(1, 0.0005 * fs)); // 0.5 ms, no click
+            _attack = 0; _attackStep = (float)(1.0 / Math.Max(1, attack * fs)); // never less than 0.5 ms, so no click
             _drive = drive;
             _rng = seed | 1u;
             _active = true;

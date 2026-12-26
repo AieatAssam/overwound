@@ -1,0 +1,66 @@
+* { -unity-text-generator: advanced; }
+.fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.abs { position: absolute; }
+.row { flex-direction: row; align-items: center; }
+.grow { flex-grow: 1; flex-shrink: 1; }
+Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unity-text-align: middle-left; white-space: nowrap; }
+.print { color: rgb(222, 207, 178); text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.55); }
+.small { font-size: 13px; color: rgb(184, 169, 142); }
+.tiny { font-size: 12px; letter-spacing: 3px; color: rgb(176, 160, 132); }
+.lit { color: rgb(255, 178, 84); }
+.center { -unity-text-align: middle-center; }
+.right { -unity-text-align: middle-right; }
+
+.well { background-image: resource("UI/well"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36; -unity-slice-scale: 0.3333px; }
+.well-soft { background-image: resource("UI/well_soft"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36; -unity-slice-scale: 0.3333px; }
+.groove { background-image: resource("UI/groove"); -unity-slice-left: 35; -unity-slice-right: 35; -unity-slice-top: 35; -unity-slice-bottom: 35; -unity-slice-scale: 0.3333px; }
+.sheet { background-image: resource("UI/sheet"); -unity-slice-left: 72; -unity-slice-right: 72; -unity-slice-top: 72; -unity-slice-bottom: 72; -unity-slice-scale: 0.3333px; }
+.ticket { background-image: resource("UI/ticket"); -unity-slice-left: 40; -unity-slice-right: 40; -unity-slice-top: 40; -unity-slice-bottom: 40; -unity-slice-scale: 0.3333px; }
+
+.key { border-width: 0; margin: 0; padding: 4px 8px; background-color: rgba(0,0,0,0); background-image: resource("UI/key_dark"); -unity-slice-left: 40; -unity-slice-right: 40; -unity-slice-top: 40; -unity-slice-bottom: 40; -unity-slice-scale: 0.3333px; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.key:active { background-image: resource("UI/key_dark_down"); translate: 0 1px; }
+.key Label { -unity-text-align: middle-center; }
+.key.off { background-image: resource("UI/key_off"); }
+.key.off Label { color: rgb(172, 156, 128); }
+.key.amber { background-image: resource("UI/key_amber"); }
+.key.amber Label { color: rgb(50, 26, 8); text-shadow: 0 1px 0 rgba(255, 240, 205, 0.55); }
+.key.amber:active { background-image: resource("UI/key_amber_down"); }
+.key-top { font-size: 13px; }
+.key-main { font-size: 17px; }
+
+.tab { border-width: 0; margin: 0; padding: 0; background-color: rgba(0,0,0,0); background-image: resource("UI/tab_off"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36; -unity-slice-scale: 0.3333px; flex-grow: 1; flex-basis: 0; height: 52px; margin-left: -2px; margin-right: -2px; justify-content: center; }
+.tab Label { -unity-text-align: middle-center; font-size: 16px; color: rgb(196, 180, 150); letter-spacing: 4px; }
+.tab.on { background-image: resource("UI/tab_on"); }
+.tab.on Label { color: rgb(255, 196, 112); text-shadow: 0 0 6px rgba(255, 130, 20, 0.75); }
+
+.card { flex-direction: row; align-items: center; padding: 7px 8px 7px 10px; margin-bottom: 7px; min-height: 64px; }
+.badge { width: 44px; height: 44px; background-image: resource("UI/badge"); background-size: contain; border-width: 0; background-color: rgba(0,0,0,0); margin: 0 9px 0 0; padding: 0; justify-content: center; flex-shrink: 0; }
+.badge Label { -unity-text-align: middle-center; font-size: 19px; color: rgb(48, 34, 16); text-shadow: 0 1px 0 rgba(255, 244, 214, 0.7); }
+.badge.off { background-image: resource("UI/badge_off"); }
+.badge.off Label { color: rgb(150, 134, 106); text-shadow: 0 1px 0 rgba(0,0,0,0.5); }
+.leds { flex-direction: row; margin-top: 5px; }
+.led { width: 9px; height: 5px; margin-right: 3px; border-radius: 2px; background-color: rgb(46, 32, 20); }
+.led.on { background-color: rgb(255, 158, 52); }
+
+.icon-key { width: 48px; height: 48px; padding: 0; }
+.icon { width: 26px; height: 26px; -unity-background-image-tint-color: rgb(226, 211, 182); background-size: contain; }
+.slide { height: 56px; }
+.slide-knob { position: absolute; left: 4px; top: 4px; width: 72px; height: 48px; }
+.scrim { background-color: rgba(8, 6, 5, 0.72); }
+.head { font-size: 24px; letter-spacing: 3px; }
+.section { font-size: 14px; letter-spacing: 4px; color: rgb(228, 168, 92); margin-top: 14px; margin-bottom: 7px; }
+.wrap { white-space: normal; }
+.chip { height: 30px; padding: 0 11px; border-radius: 6px; border-width: 1px; border-color: rgb(120, 104, 78); justify-content: center; }
+.chip Label { font-size: 13px; letter-spacing: 2px; }
+.chip.on { border-color: rgb(255, 168, 70); background-color: rgba(255, 140, 30, 0.13); }
+.chip.on Label { color: rgb(255, 188, 100); }
+.swatch { width: 64px; height: 30px; border-radius: 4px; margin-right: 12px; border-width: 1px; border-color: rgba(0,0,0,0.7); }
+.toggle { width: 58px; height: 32px; }
+.toggle-knob { position: absolute; top: -1px; left: 0; width: 34px; height: 34px; background-image: resource("UI/knob"); background-size: contain; transition-property: left; transition-duration: 0.12s; }
+.toggle.on .toggle-knob { left: 24px; }
+.toggle-lamp { position: absolute; left: 7px; right: 7px; top: 12px; height: 8px; border-radius: 4px; background-color: rgba(0,0,0,0); }
+.toggle.on .toggle-lamp { background-color: rgb(255, 150, 44); }
+.fader { height: 44px; justify-content: center; }
+.fader-slot { height: 10px; }
+.fader-fill { position: absolute; left: 3px; top: 3px; height: 4px; border-radius: 2px; background-color: rgb(255, 150, 44); }
+.fader-knob { position: absolute; top: 5px; width: 34px; height: 34px; background-image: resource("UI/knob"); background-size: contain; }

@@ -23,6 +23,8 @@ namespace Elapsong.EditorTools
             _next = EditorApplication.timeSinceStartup + .1;
             string request = Dir + "/request", running = Dir + "/running", done = Dir + "/done";
             if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+            if (EditorApplication.isPlaying && !File.Exists(request)) return;
+            if (EditorApplication.isPlaying) { EditorApplication.ExitPlaymode(); return; }
             if (File.Exists(request))
             {
                 if (File.Exists(running)) File.Delete(running);
@@ -43,8 +45,13 @@ namespace Elapsong.EditorTools
                     t.GetMethod(lines[0].Substring(dot + 1)).Invoke(null, null);
                 }
                 catch (Exception e) { result = (e.InnerException ?? e).ToString(); }
-            File.WriteAllText(done, result);
+            if (Defer && result == "ok") return;
+            Finish(result);
         }
+
+        /// <summary>Set by methods that need more frames. They call Finish themselves.</summary>
+        public static bool Defer;
+        public static void Finish(string result) { Defer = false; File.WriteAllText(Dir + "/done", result); }
 
         /// <summary>Line 0 is the method, the rest are key=value.</summary>
         public static string[] Args;

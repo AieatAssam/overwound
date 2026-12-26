@@ -128,6 +128,7 @@ namespace Elapsong.Core
         double _lossL1, _lossL2, _lossR1, _lossR2;
         HissVoice _hissL, _hissR;
         double _hissNorm;
+        volatile float _hissLevel = 1;
         volatile bool _duckAsked;
         bool _duckRising;
         double _duck;
@@ -162,6 +163,9 @@ namespace Elapsong.Core
         /// touches its first 20 ms.
         /// </summary>
         public void Duck() => _duckAsked = true;
+
+        /// <summary>The listener's own hiss level, 0 to 2. Heard at the next wear change.</summary>
+        public void SetHissLevel(float level) => _hissLevel = Math.Max(0, Math.Min(2, level));
 
         /// <summary>Recomputes everything for a sample rate, clears all sound and, once new sound arrives, fades in over 20 ms.</summary>
         public void Configure(double sampleRate)
@@ -442,7 +446,7 @@ namespace Elapsong.Core
             double hz = Math.Min(18000 * Math.Pow(2200.0 / 18000, worn), 0.45 * _fs);
             double omega = Tau * hz / _fs, cos = Math.Cos(omega), alpha = Math.Sin(omega) / (2 * (0.707 + 0.18 * w));
             _bTo = (1 - cos) / 2 / (1 + alpha); _a1To = -2 * cos / (1 + alpha); _a2To = (1 - alpha) / (1 + alpha);
-            _hissTo = _hissNorm * (0.004 + 0.045 * Math.Pow(w, 1.4));
+            _hissTo = _hissLevel * _hissNorm * (0.004 + 0.045 * Math.Pow(w, 1.4));
         }
 
         double Delay(double wowOffset, double flutterOffset) => Math.Min(MaxDelaySeconds, CentreDelaySeconds
