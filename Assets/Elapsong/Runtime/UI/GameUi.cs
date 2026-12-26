@@ -162,29 +162,33 @@ namespace Elapsong
             if (_l.Columns > 1) { _colB = Ui.Box(cols, "grow"); _colB.style.flexBasis = 0; _colB.style.marginLeft = 10; }
             if (_tab == 0) for (int i = 0; i < 8; i++) if (_s.Eco.RingVisible(i)) RingCard(i);
             if (_tab == 1) TapeCards();
+            if (_tab == 2) CollectedCard();
             if (_tab == 2) for (int t = 0; t < 5; t++) if (_s.Eco.TierVisible(t)) TierCard(t);
+            if (_tab == 2) Guide(_colA);
         }
 
         void RingCard(int i)
         {
             RingSpec p = _s.B.rings[i]; VisualElement c = Card();
             var badge = new Button(() => { if (_s.S.Rings[i].Owned) { _s.ToggleMute(i); OnFeel?.Invoke(HapticKind.Press, .5f); Refresh(); } }) { text = "", tooltip = "Mute " + p.voice }; badge.RemoveFromClassList("unity-button"); badge.Add(c, "badge"); Ui.Text(badge, p.prime.ToString(), "fill");
-            VisualElement mid = Ui.Box(c, "grow"); mid.style.overflow = Overflow.Hidden; Label name = Ui.Text(mid, p.voice), sub = Ui.Text(mid, "", "small"); VisualElement leds = Ui.Box(mid, "leds"); var led = new VisualElement[10]; for (int k = 0; k < 10; k++) led[k] = Ui.Box(leds, "led");
+            VisualElement mid = Ui.Box(c, "grow"); mid.style.overflow = Overflow.Hidden; Label name = Ui.Text(mid, p.voice), sub = Ui.Text(mid, "", "small"), earns = Ui.Text(mid, "", "small lit"); earns.tooltip = "What this ring adds to pulses per second"; VisualElement leds = Ui.Box(mid, "leds"); var led = new VisualElement[10]; for (int k = 0; k < 10; k++) led[k] = Ui.Box(leds, "led"); Label mile = Ui.Text(mid, "", "small"); mile.style.marginTop = 1;
             Key echo = null, buy = null;
-            echo = new Key(c, "", () => { if (_s.BuyEcho(i)) { OnFeel?.Invoke(HapticKind.Press, .8f); Refresh(); } }, "ECHO") { tooltip = "Add an echo to " + p.voice }; echo.style.width = 66; echo.style.height = 52; echo.style.flexShrink = 0;
-            buy = new Key(c, "", () => { if (_s.BuyLevels(i, Amount)) { OnFeel?.Invoke(HapticKind.Press, .6f); Refresh(); } }, "", true) { tooltip = "Buy levels of " + p.voice }; buy.style.width = 84; buy.style.height = 52; buy.style.flexShrink = 0; bool slim = _l.Console.W < 350; if (slim) { name.style.fontSize = 15; echo.style.width = 56; buy.style.width = 68; echo.style.paddingLeft = echo.style.paddingRight = buy.style.paddingLeft = buy.style.paddingRight = 3; echo.Main.style.fontSize = buy.Main.style.fontSize = 15; badge.style.width = badge.style.height = 38; badge.style.marginRight = 6; }
+            echo = new Key(c, "", () => { if (_s.BuyEcho(i)) { OnFeel?.Invoke(HapticKind.Press, .8f); Refresh(); } }, "ECHO") { tooltip = "Add an echo to " + p.voice }; echo.style.width = 68; echo.style.height = _window.x >= 700 && _window.y >= 700 ? 74 : 64; echo.style.flexShrink = 0;
+            buy = new Key(c, "", () => { if (_s.BuyLevels(i, Amount)) { OnFeel?.Invoke(HapticKind.Press, .6f); Refresh(); } }, "", true) { tooltip = "Buy levels of " + p.voice }; buy.style.width = 84; buy.style.height = _window.x >= 700 && _window.y >= 700 ? 74 : 64; buy.style.flexShrink = 0; bool slim = _l.Console.W < 350; if (slim) { name.style.fontSize = 15; echo.style.width = 56; buy.style.width = 68; echo.style.paddingLeft = echo.style.paddingRight = buy.style.paddingLeft = buy.style.paddingRight = 3; echo.Main.style.fontSize = buy.Main.style.fontSize = 15; badge.style.width = badge.style.height = 38; badge.style.marginRight = 6; }
             _live.Add(() =>
             {
                 RingState r = _s.S.Rings[i]; Economy e = _s.Eco; badge.EnableInClassList("off", !r.Owned || r.Muted);
-                leds.Show(r.Owned); echo.Show(r.Owned && _s.S.Has(UnlockFlag.BuyRing1) && r.Echoes < 2 && (r.Echoes > 0 || _s.S.RunPulses > e.EchoCost(i) * .25)); 
-                if (!r.Owned) { sub.Set(slim ? $"Every {p.prime}" : $"Hits every {p.prime} beats"); buy.Top.Set("ADD RING"); buy.Main.Set(Format.Price(p.unlockCost)); buy.Look(true, _s.S.Pulses >= p.unlockCost); return; }
+                leds.Show(r.Owned); mile.Show(r.Owned); mile.Set($"×2 at level {(r.Level / _s.B.milestoneEvery + 1) * _s.B.milestoneEvery}"); earns.Show(r.Owned); echo.Show(r.Owned && _s.S.Has(UnlockFlag.BuyRing1) && r.Echoes < 2 && (r.Echoes > 0 || _s.S.RunPulses > e.EchoCost(i) * .25)); 
+                if (!r.Owned) { sub.Set(slim ? $"Every {p.prime}" : $"Hits every {p.prime} beats"); buy.Top.Set("ADD RING"); buy.Main.Set(Format.Price(p.unlockCost)); buy.Gain(e.GainPerSecond(i, 1, 0)); buy.Look(true, _s.S.Pulses >= p.unlockCost); return; }
                 double cost = e.BulkCost(i, Amount, out int n); bool first = i == 0 && !_s.S.Has(UnlockFlag.BuyRing1); buy.Show(!first);
-                sub.Set($"{(r.Muted ? "Muted · " : "")}{(slim ? "L" : "Level ")}{r.Level} · +{Format.Number(e.RingYield(i) * e.PrestigeMultiplier * e.Health)}");
-                buy.Top.Set($"+{n} LVL"); buy.Main.Set(Format.Price(cost)); buy.Look(true, _s.S.Pulses >= cost);
-                echo.Main.Set(Format.Price(e.EchoCost(i))); echo.Look(true, _s.S.Pulses >= e.EchoCost(i));
+                sub.Set($"{(r.Muted ? "Muted · " : "")}Level {r.Level}");
+                double mine = e.RingPerSecond(i), all = e.PulsesPerSecond; earns.Set($"+{Format.Number(mine)}/s · {Share(mine / all)}");
+                buy.Top.Set($"+{n} LVL"); buy.Main.Set(Format.Price(cost)); buy.Gain(e.GainPerSecond(i, n, 0)); buy.Look(true, _s.S.Pulses >= cost);
+                if (r.Echoes < 2) echo.Gain(e.GainPerSecond(i, 0, 1)); echo.Main.Set(Format.Price(e.EchoCost(i))); echo.Look(true, _s.S.Pulses >= e.EchoCost(i));
                 int lit = (int)Math.Floor((r.Level % _s.B.milestoneEvery) * 10.0 / _s.B.milestoneEvery + .001); for (int k = 0; k < 10; k++) led[k].EnableInClassList("on", k < lit);
             });
         }
+        static string Share(double x) => x > 0 && x < .01 ? "<1%" : $"{x * 100:0}%";
         int Amount => _buy == 0 ? 1 : _buy == 1 ? 10 : int.MaxValue;
 
         void Upgrade(string title, Func<string> sub, Func<string> top, Func<double> cost, Func<bool> max, Func<bool> buy)
@@ -197,29 +201,77 @@ namespace Elapsong
         void TapeCards()
         {
             Economy e = _s.Eco; GameState g = _s.S; Balance b = _s.B;
-            Upgrade("Motor Speed", () => $"{e.Bpm:0} beats a minute", () => $"+{b.bpmPerStep:0} BPM", () => e.BpmCost, () => g.BpmSteps >= b.maxBpmSteps, _s.BuyBpm);
+            Upgrade("Motor Speed", () => g.BpmSteps >= b.maxBpmSteps ? $"{e.Bpm:0} beats a minute" : $"{e.Bpm:0} beats a minute. Next: +{Format.Number(e.BpmGainPerSecond)}/s", () => $"+{b.bpmPerStep:0} BPM", () => e.BpmCost, () => g.BpmSteps >= b.maxBpmSteps, _s.BuyBpm);
             Upgrade("Preservation", () => g.Preservation == 0 ? "Slows tape wear" : $"Tape wears {(1 - Math.Pow(b.preservationFactor, g.Preservation)) * 100:0}% slower", () => "-18% WEAR", () => e.PreservationCost, () => g.Preservation >= b.maxPreservation, _s.BuyPreservation);
             VisualElement c = Card("well-soft"); VisualElement m = Ui.Box(c, "grow"); Ui.Text(m, "Tape Health"); Label l = Ui.Text(m, "", "small wrap"); Label v = Ui.Text(c, "", "lit right");
             _live.Add(() => { l.Set("Worn tape sounds darker and pays less. A bounce loads fresh tape."); v.Set($"{e.Health * 100:0}%"); });
-            c = Card("well-soft"); m = Ui.Box(c, "grow"); Ui.Text(m, "Resonance"); Label l2 = Ui.Text(m, "", "small wrap"); Label v2 = Ui.Text(c, "", "lit right");
-            _live.Add(() => { l2.Set("Lamps that pass one beat apart charge the tape."); v2.Set($"×{e.ResonanceBonus:0.00}"); });
+            c = Card("well-soft"); m = Ui.Box(c, "grow"); Ui.Text(m, "Resonance"); Label l2 = Ui.Text(m, "", "small wrap"); Label v2 = Ui.Text(c, "", "lit right"); v2.style.marginLeft = 10;
+            _live.Add(() => { l2.Set("Extra income, up to +60%. Rises when two rings' long lamps pass the needle on back-to-back beats, then fades. More rings, more often."); v2.Set($"+{(e.ResonanceBonus - 1) * 100:0}%"); });
+            Guide(_colA);
         }
 
-        static readonly string[] TierText = { "Archives this run as a ghost reel and loads fresh tape. Rings and tape upgrades start again.", "Trades your Oxide and reels for Acetate. Ring 1 and 2 keep an echo.", "Trades your Acetate for Vault Seals. Opens rings 19 and 23.", "Trades your Seals for Dubplates.", "Trades your Dubplates for Signal." };
+        void Guide(VisualElement parent) { var k = new Key(parent, "HOW IT WORKS", OpenGuide); k.style.height = 48; k.style.marginBottom = 8; k.Main.style.fontSize = 15; k.Main.style.letterSpacing = 2; }
+
+        static string Percent(double x) => "+" + (x < 1e6 ? x.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) : Format.Number(x)) + "%";
+        static string Gate(double x) => x >= 1e6 ? $"{x / 1e6:0.#}M" : $"{x:0}";
+        static string Times(double x) => "×" + (x < 100 ? x.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture) : Format.Number(x));
+        static Label Row(VisualElement parent, string left, out Label name)
+        {
+            VisualElement r = Ui.Box(parent, "row"); r.style.marginTop = 3; name = Ui.Text(r, left, "small grow"); return Ui.Text(r, "", "small lit right");
+        }
+
+        /// <summary>What the player has collected across resets, and what each kind does.</summary>
+        void CollectedCard()
+        {
+            Economy e = _s.Eco; GameState g = _s.S; Balance b = _s.B; VisualElement c = Card("well-soft"); c.style.flexDirection = FlexDirection.Column; c.style.alignItems = Align.Stretch;
+            VisualElement h = Ui.Box(c, "row"); Ui.Text(h, "Collected", "grow"); Label total = Ui.Text(h, "", "lit right"); _live.Add(() => total.Set($"{Times(e.PrestigeMultiplier)} income"));
+            void Line(Func<double> held, string what, string each, Func<string> effect)
+            {
+                Label v = Row(c, "", out Label n); n.style.color = new Color(.92f, .87f, .78f); n.style.marginTop = 4; Label note = Ui.Text(c, each, "small wrap"); note.style.marginBottom = 3; _live.Add(() => { n.Set($"{Format.Number(held())} {what}"); v.Set(effect()); });
+            }
+            Line(() => g.Currency[0], "Oxide", $"Each adds {b.tiers[0].bonusPerUnit * 100:0}% to all income. Bounce a run to earn it.", () => Percent(b.tiers[0].bonusPerUnit * g.Currency[0] * 100));
+            Line(() => g.GhostReelCount, "Ghost reels", $"Each adds {b.ghostReelBonus * 100:0}% to all income, even when muted. One for every bounce.", () => Percent(b.ghostReelBonus * g.GhostReelCount * 100));
+            for (int i = 1; i < 5; i++)
+            {
+                int t = i; if (!e.TierVisible(t)) break;
+                Line(() => g.Currency[t], b.tiers[t].currency, $"Each adds {b.tiers[t].bonusPerUnit * 100:0}%, and the result multiplies everything above.", () => Times(1 + b.tiers[t].bonusPerUnit * g.Currency[t]));
+            }
+        }
+
+        static readonly string[] TierText = { "Ends this run and saves it as a ghost reel. Rings and tape upgrades start again. Your collection stays.", "Trades all your Oxide for Acetate and starts a new run. Ghost reels stay, and rings 3 and 5 keep an echo from now on.", "Trades your Acetate, Oxide and ghost reels for Vault Seals. Opens rings 19 and 23.", "Trades everything above for Dubplates.", "Trades everything above for Signal." };
 
         void TierCard(int t)
         {
-            TierSpec p = _s.B.tiers[t]; Economy e = _s.Eco; _cards = _l.Columns > 1 ? _cards : 0;
+            TierSpec p = _s.B.tiers[t]; Economy e = _s.Eco; string unit = t == 0 ? "pulses" : _s.B.tiers[t < 3 ? t - 1 : t == 3 ? 1 : 2].currency;
             VisualElement c = Card(); c.style.flexDirection = FlexDirection.Column; c.style.alignItems = Align.Stretch;
-            VisualElement h = Ui.Box(c, "row"); Ui.Text(h, p.name, "grow"); Label gain = Ui.Text(h, "", "coral right"); Label sub = Ui.Text(c, TierText[t], "small wrap"); sub.style.marginTop = 2; sub.style.marginBottom = 7;
-            var slide = new SlideKey(c, () => { if (_s.Prestige(t)) Refresh(); });
+            VisualElement h = Ui.Box(c, "row"); Ui.Text(h, p.name, "grow"); Label gain = Ui.Text(h, "", "coral right"); Label sub = Ui.Text(c, TierText[t], "small wrap"); sub.style.marginTop = 2; sub.style.marginBottom = 4;
+            Label made = Row(c, t == 0 ? "Pulses made this run" : t < 3 ? $"{unit} you hold" : $"{unit} earned so far", out _), pays = Row(c, "Pays", out _), hold = Row(c, $"Your {p.currency}", out _), next = Row(c, "", out Label nextName), income = Row(c, "Income multiplier", out _);
+            Label why = Ui.Text(c, t == 0 ? $"{Gate(p.gate)} pulses pay 1. Ten times the pulses pay about double. Spent pulses count too." : $"{Gate(p.gate)} {unit} pay 1. More at once pays more, but not in proportion.", "small wrap"); why.style.marginTop = 4; why.style.marginBottom = 8;
+            var slide = new SlideKey(c, () => { if (_s.Prestige(t)) { _dirty = true; Refresh(); } });
             _live.Add(() =>
             {
                 double r = e.TierReward(t), have = e.TierCounter(t), wait = t == 0 ? _s.B.bounceMinSeconds - _s.S.RunSeconds : 0; bool ok = e.TierReady(t);
-                gain.Set(r >= 1 ? $"+{Format.Number(r)} {p.currency}" : $"{Format.Number(_s.S.Currency[t])} {p.currency}");
-                string unit = t == 0 ? "pulses" : _s.B.tiers[t < 3 ? t - 1 : t == 3 ? 1 : 2].currency;
+                gain.Set(r >= 1 ? $"+{Format.Number(r)} {p.currency}" : ""); made.Set(Format.Number(have));
+                pays.Set(r >= 1 ? $"+{Format.Number(r)} {p.currency}{(t == 0 ? ", +1 reel" : "")}" : "Nothing yet"); double now = _s.S.Currency[t]; hold.Set(r >= 1 ? $"{Format.Number(now)} → {Format.Number(now + r)}" : Format.Number(now));
+                nextName.Set($"For +{Format.Number(r + 1)} you need"); next.Set($"{Format.Price(e.NeededForMore(t, r))} {unit}");
+                income.Set(r >= 1 ? $"{Times(e.PrestigeMultiplier)} → {Times(e.MultiplierAfter(t))}" : Times(e.PrestigeMultiplier));
                 slide.Look(ok, ok ? "SLIDE TO " + p.verb.ToUpperInvariant() : have < p.gate ? $"{Format.Number(have)} / {Format.Number(p.gate)} {unit}".ToUpperInvariant() : $"READY IN {Math.Ceiling(wait):0} S");
             });
+        }
+
+        public void OpenGuide()
+        {
+            Balance b = _s.B; VisualElement body = Sheet("HOW IT WORKS", 520, 820, out _);
+            void Part(string title, string text) { Ui.Text(body, title, "section"); Label l = Ui.Text(body, text, "small wrap"); l.style.fontSize = 15; }
+            Part("RINGS", "Each ring turns once every 3, 5, 7 beats and so on. When its long lamp meets the needle, it plays and pays. The amber figure on its card is its share of your pulses per second.");
+            Part("LEVELS", $"Every level pays more. Every {b.milestoneEvery} levels the ring's output doubles. The ten small blocks fill up towards the next doubling.");
+            Part("ECHOES", $"An echo adds a round lamp, so the ring plays on one more beat of every turn, for {b.echoYield * 100:0}% of its normal pay. Each ring can have two.");
+            var m = b.eventMultiplier; Part("ALIGNMENTS", $"Rings that meet the needle on the same beat multiply each other. Two pay ×{m[2]:0}, three ×{m[3]:0}, four ×{m[4]:0}, five ×{m[5]:0} and six ×{m[6]:#,0}. A new ring raises the income of all the others.");
+            Part("TAPPING", $"Tap as a lamp meets the needle for ×{b.streak1:0.0} income, then ×{b.streak2:0}, for {b.streakBeats} beats. A mistimed tap ends that and costs {b.missBeats:0} beats of income, at most {b.missShare * 100:0}% of your pulses. Hit an announced alignment on the beat for {b.syncBonus * 100:0}% more.");
+            Part("TAPE HEALTH", $"Tape wears as it plays, and all income is multiplied by its health, down to {b.healthFloor * 100:0}%. Preservation slows the wear. A bounce loads fresh tape.");
+            Part("RESONANCE", $"When two rings' long lamps pass the needle on back-to-back beats, income rises {b.resonancePerCharge * 100:0}%, up to {b.resonanceCap * 100:0}%. It fades within a few beats. Owning more rings makes it happen more often.");
+            Part("OXIDE AND GHOST REELS", $"A bounce ends the run and pays Oxide for the pulses it made: 1 at {Gate(b.tiers[0].gate)}, about double for every ten times more. Each Oxide adds {b.tiers[0].bonusPerUnit * 100:0}% to all income, and each ghost reel {b.ghostReelBonus * 100:0}%. Bounce early at first, then let each run grow.");
+            Part("ACETATE AND BEYOND", $"At {b.tiers[1].gate:0} Oxide you can trade it all for Acetate. Each Acetate adds {b.tiers[1].bonusPerUnit * 100:0}%, and that multiplies your Oxide and reels. Later currencies work the same way, one on top of the other.");
         }
 
         // ---- sheets ----
@@ -249,6 +301,7 @@ namespace Elapsong
             Toggle("Play alone", "Pause music from other apps", s.SoloAudio, x => s.SoloAudio = x);
             Ui.Text(b, "FEEL", "section"); Toggle("Haptics", null, s.Haptics, x => s.Haptics = x); Toggle("Softer light", "Dims alignment flashes", s.ReduceFlashes, x => s.ReduceFlashes = x); Toggle("Left-handed", "Moves the TAP key", s.LeftHanded, x => s.LeftHanded = x);
             Toggle("Keep screen on", null, s.KeepAwake, x => s.KeepAwake = x); Toggle("Smoother motion", "Up to 120 frames a second, uses more battery", s.HighFrameRate, x => s.HighFrameRate = x);
+            Ui.Text(b, "HELP", "section"); Guide(b);
             Ui.Text(b, "ABOUT", "section"); Ui.Text(b, "Overwound. No ads, no purchases, nothing leaves this device. Set in Barlow by Jeremy Tribby, SIL Open Font Licence.", "small wrap");
         }
 

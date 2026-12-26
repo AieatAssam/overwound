@@ -79,10 +79,12 @@ namespace Elapsong.EditorTools
                 {
                     case "tab": app.Interface.Select(int.Parse(p[1])); break;
                     case "settings": app.Interface.OpenSettings(); break;
+                    case "guide": app.Interface.OpenGuide(); break;
                     case "workshop": app.Interface.OpenWorkshop(); break;
                     case "away": app.Interface.OpenAway(new AwayReport { Seconds = 40000, Counted = 28800, Earned = 48230000, HealthBefore = .92, HealthAfter = .41 }); break;
                     case "detent": app.SetDetent((Detent)int.Parse(p[1])); break;
                     case "buy": app.Session.S.Pulses += 1e7; app.Session.BuyLevels(int.Parse(p[1]), 1); break;
+                    case "speed": app.Session.S.Pulses += 1e7; app.Session.BuyBpm(); break;
                     case "bounce": app.Session.Prestige(0); break;
                     case "tap": app.TapForPreview(); break;
                     case "touch": // touch:0 down, 1 move, 3 up, then x and y in points, then where the finger landed if that differs

@@ -38,7 +38,8 @@ namespace Elapsong
         public void Set(double value, float dt, bool instant)
         {
             if (_shown < 0 || instant || value < _shown * .5) _shown = value; else _shown += (value - _shown) * (1 - System.Math.Exp(-dt * 16));
-            double v = _shown; int group = 0;
+            if (System.Math.Abs(value - _shown) < .02) _shown = value; // an easing never arrives by itself, and 224.99 would read 224
+            double v = _lit ? System.Math.Round(_shown) : _shown; int group = 0;
             if (!_lit) while (v >= 999999.5 || (group > 0 && v >= 999.9995)) { v /= group == 0 ? 1e6 : 1e3; group++; if (group > 14) break; }
             if (group > 0) v *= 1000; // three decimals
             bool same = group == _group; double unit = 1; bool leading = true;

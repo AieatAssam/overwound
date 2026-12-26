@@ -31,6 +31,7 @@ Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unit
 .key.coral:active { background-image: resource("UI/key_coral_down"); }
 .key-top { font-size: 13px; }
 .key-main { font-size: 17px; }
+.key-gain { font-size: 13px; }
 
 .tab { border-width: 0; margin: 0; padding: 0; background-color: rgba(0,0,0,0); background-image: resource("UI/tab_off"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36; -unity-slice-scale: 0.3333px; flex-grow: 1; flex-basis: 0; height: 52px; margin-left: -2px; margin-right: -2px; justify-content: center; }
 .tab Label { -unity-text-align: middle-center; font-size: 16px; color: rgb(196, 180, 150); letter-spacing: 4px; }
@@ -72,10 +73,10 @@ Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unit
 
 .large .tiny { font-size: 15px; }
 .large .small { font-size: 15px; }
-.large .key-top { font-size: 14px; }
+.large .key-top, .large .key-gain { font-size: 14px; }
 .large .card { min-height: 74px; }
 .large .card Label { font-size: 19px; }
 .large .card .small { font-size: 15px; }
-.large .card .key-top { font-size: 14px; }
+.large .card .key-top, .large .card .key-gain { font-size: 14px; }
 .large .tab Label { font-size: 18px; }
 .large .tab { max-width: 176px; }

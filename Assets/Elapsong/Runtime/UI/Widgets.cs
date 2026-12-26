@@ -1,4 +1,5 @@
 using System;
+using Elapsong.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -22,7 +23,7 @@ namespace Elapsong
     /// <summary>A machine key with up to two lines. Holding it repeats, which is how levels are bought in bulk.</summary>
     sealed class Key : Button
     {
-        public readonly Label Top, Main; readonly Action _act; IVisualElementScheduledItem _repeat; Vector3 _down; bool _held;
+        public readonly Label Top, Main; Label _gain; readonly Action _act; IVisualElementScheduledItem _repeat; Vector3 _down; bool _held;
         /// <summary>The finger landed elsewhere and slid here, so this touch may scroll but not press.</summary>
         public bool Slid;
 
@@ -40,6 +41,8 @@ namespace Elapsong
             RegisterCallback<PointerCancelEvent>(e => _repeat?.Pause()); RegisterCallback<PointerCaptureOutEvent>(e => _repeat?.Pause());
         }
         void Fire() => _act();
+        /// <summary>A third line: what the purchase adds to the income.</summary>
+        public void Gain(double perSecond) { _gain ??= Ui.Text(this, "", "key-gain"); _gain.Set($"+{Format.Number(perSecond)}/s"); }
         public void Press() => _act();
         public void Look(bool amber, bool enabled) { EnableInClassList("amber", amber && enabled); EnableInClassList("off", amber && !enabled); }
     }

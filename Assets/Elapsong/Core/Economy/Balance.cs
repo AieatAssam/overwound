@@ -48,7 +48,7 @@ namespace Elapsong.Core
         public int maxPreservation = 12;
         public double preservationCost = 3500, preservationGrowth = 2.15;
 
-        public double ghostReelBonus = 0.15;
+        public double ghostReelBonus = 0.25; // kept until the Master Vault
         public double bounceMinSeconds = 120;
 
         public double resonancePerCharge = 0.05, resonanceCap = 0.60, resonanceKeep = 0.875;
@@ -82,7 +82,7 @@ namespace Elapsong.Core
             tiers = new[]
             {
                 new TierSpec { name = "Bounce to Tape", currency = "Oxide", verb = "Bounce", gate = 20e6, exponent = 0.30, bonusPerUnit = 0.35 },
-                new TierSpec { name = "Press Acetate", currency = "Acetate", verb = "Press", gate = 500, exponent = 0.38, bonusPerUnit = 1.25 },
+                new TierSpec { name = "Press Acetate", currency = "Acetate", verb = "Press", gate = 60, exponent = 0.38, bonusPerUnit = 3.0 },
                 new TierSpec { name = "Master Vault", currency = "Vault Seals", verb = "Seal", gate = 12, exponent = 0.35, bonusPerUnit = 4.0 },
                 new TierSpec { name = "Lacquer Dubplate", currency = "Dubplates", verb = "Cut", gate = 150, exponent = 0.45, bonusPerUnit = 2.5 },
                 new TierSpec { name = "Archival Broadcast", currency = "Signal", verb = "Broadcast", gate = 100, exponent = 0.35, bonusPerUnit = 8.0 },

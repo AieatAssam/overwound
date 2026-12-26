@@ -124,6 +124,24 @@ namespace Elapsong.Tests
         }
 
         [Test]
+        public void EveryRingsShareAddsUpAndTheQuotedGainIsWhatAPurchaseBrings()
+        {
+            Economy e = New(9, 7, 4, 2); e.S.Rings[0].Echoes = 1; e.S.Pulses = 1e12; double sum = 0; for (int i = 0; i < 8; i++) sum += e.RingPerSecond(i);
+            Assert.AreEqual(e.PulsesPerSecond, sum, sum * 1e-9); Assert.AreEqual(0, e.RingPerSecond(5));
+            void Same(double gain, Func<bool> buy) { double was = e.PulsesPerSecond; Assert.IsTrue(buy()); Assert.Greater(gain, 0); Assert.AreEqual(gain, e.PulsesPerSecond - was, gain * 1e-6); }
+            Same(e.GainPerSecond(1, 10, 0), () => e.BuyLevels(1, 10)); Same(e.GainPerSecond(2, 0, 1), () => e.BuyEcho(2)); Same(e.GainPerSecond(4, 1, 0), () => e.BuyLevels(4, 1)); Same(e.BpmGainPerSecond, () => e.BuyBpm());
+        }
+
+        [Test]
+        public void EveryTierDeliversTheMultiplierAndTheNextStepItPromised([Range(0, 4)] int t)
+        {
+            Economy e = New(5, 5, 5); GameState s = e.S; s.RunPulses = 9e8; s.RunSeconds = 999; s.GhostReelCount = 3; s.Currency = new double[] { 70, 13, 4, 2, 1 }; s.AcetateSinceDub = 200; s.SealsSinceSignal = 130;
+            double want = e.MultiplierAfter(t), r = e.TierReward(t), have = e.TierCounter(t), next = e.NeededForMore(t, r);
+            Assert.Greater(next, have); Assert.GreaterOrEqual(Math.Floor(Math.Pow(next * 1.000001 / e.B.tiers[t].gate, e.B.tiers[t].exponent)), r + 1);
+            Assert.IsTrue(e.Prestige(t, out _)); Assert.AreEqual(want, e.PrestigeMultiplier, want * 1e-9); Assert.AreEqual(t == 0 ? 4 : t == 1 ? 3 : 0, s.GhostReelCount);
+        }
+
+        [Test]
         public void LargeEffectsStayRare()
         {
             Economy e = New(1, 1, 1, 1, 1, 1);
@@ -142,7 +160,7 @@ namespace Elapsong.Tests
             Assert.IsTrue(e.Prestige(0, out GhostReel reel));
             Assert.AreEqual(1, e.S.Currency[0]); Assert.AreEqual(3, reel.Primes.Length);
             Assert.AreEqual(1, e.S.Rings[0].Level); Assert.IsFalse(e.S.Rings[1].Owned);
-            Assert.AreEqual(1 + 0.35 + 0.15, e.PrestigeMultiplier, 1e-12);
+            Assert.AreEqual(1 + 0.35 + 0.25, e.PrestigeMultiplier, 1e-12);
             for (int t = 1; t < 5; t++)
             {
                 if (t == 3) e.S.AcetateSinceDub = 150; else if (t == 4) e.S.SealsSinceSignal = 100; else e.S.Currency[t - 1] = e.B.tiers[t].gate;

@@ -41,15 +41,25 @@ namespace Elapsong.Core
         public double ResonanceBonus => 1 + Math.Min(B.resonanceCap, B.resonancePerCharge * S.Resonance);
         public double StreakBonus => StreakLevel == 0 ? 1 : StreakLevel == 1 ? B.streak1 : B.streak2;
 
-        public double PrestigeMultiplier
+        public double PrestigeMultiplier => Collected(S.Currency[0], S.GhostReelCount, 1, 0);
+
+        /// <summary>Income multiplier of a collection: oxide and reels add up, every later currency multiplies. Tiers below <paramref name="from"/> count as spent, tier from - 1 gains <paramref name="extra"/>.</summary>
+        double Collected(double oxide, double reels, int from, double extra)
         {
-            get
-            {
-                double g = 1 + B.tiers[0].bonusPerUnit * S.Currency[0] + B.ghostReelBonus * S.GhostReelCount;
-                for (int i = 1; i < 5; i++) g *= 1 + B.tiers[i].bonusPerUnit * S.Currency[i];
-                return g;
-            }
+            double g = 1 + B.tiers[0].bonusPerUnit * oxide + B.ghostReelBonus * reels;
+            for (int i = 1; i < 5; i++) g *= 1 + B.tiers[i].bonusPerUnit * (i > from ? S.Currency[i] : i == from ? S.Currency[i] + extra : from > 1 ? 0 : S.Currency[i]);
+            return g;
         }
+
+        /// <summary>The multiplier right after a prestige done now.</summary>
+        public double MultiplierAfter(int t)
+        {
+            double r = TierReward(t);
+            return t == 0 ? Collected(S.Currency[0] + r, S.GhostReelCount + 1, 1, 0) : Collected(0, t == 1 ? S.GhostReelCount : 0, t, r);
+        }
+
+        /// <summary>How much of what the tier counts is needed for one more than <paramref name="reward"/>.</summary>
+        public double NeededForMore(int t, double reward) => B.tiers[t].gate * Math.Pow(reward + 1, 1 / B.tiers[t].exponent);
 
         public double RingYield(int i) => RingYield(i, S.Rings[i].Level);
         public double RingYield(int i, int level) => level <= 0 ? 0 : B.rings[i].baseYield * level * Math.Pow(2, level / B.milestoneEvery);
@@ -121,7 +131,9 @@ namespace Elapsong.Core
 
         // ---- expectation ----
         /// <summary>Exact long-run income per beat at full health and no temporary boosts. The primes are coprime, so ring hits are independent.</summary>
-        public double MeanPerBeat()
+        public double MeanPerBeat() => MeanPerBeat(-1);
+        /// <summary>The part of it that one ring brings in, with its share of the meetings it takes part in. The parts add up to the whole.</summary>
+        double MeanPerBeat(int only)
         {
             int n = S.Rings.Length;
             Span<double> p = stackalloc double[n];
@@ -137,7 +149,7 @@ namespace Elapsong.Core
             double total = 0;
             for (int i = 0; i < n; i++)
             {
-                if (p[i] == 0) continue;
+                if (p[i] == 0 || (only >= 0 && i != only)) continue;
                 dist.Clear(); dist[0] = 1; // distribution of how many OTHER rings hit
                 for (int j = 0; j < n; j++)
                 {
@@ -153,7 +165,18 @@ namespace Elapsong.Core
         }
 
         /// <summary>Displayed income: averaged, including the current health.</summary>
-        public double PulsesPerSecond => MeanPerBeat() * Health * PrestigeMultiplier * Bpm / 60.0;
+        public double PulsesPerSecond => PerSecond(MeanPerBeat());
+        double PerSecond(double perBeat) => perBeat * Health * PrestigeMultiplier * Bpm / 60.0;
+        public double RingPerSecond(int i) => PerSecond(MeanPerBeat(i));
+
+        /// <summary>How much the whole income a second would rise with these purchases, the meetings with other rings included.</summary>
+        public double GainPerSecond(int ring, int levels, int echoes)
+        {
+            RingState r = S.Rings[ring]; int l = r.Level, e = r.Echoes; double now = PulsesPerSecond;
+            S.Rings[ring].Level = l + levels; S.Rings[ring].Echoes = e + echoes;
+            double then = PulsesPerSecond; S.Rings[ring].Level = l; S.Rings[ring].Echoes = e; return then - now;
+        }
+        public double BpmGainPerSecond => PulsesPerSecond * B.bpmPerStep / Bpm;
 
         /// <summary>Mean beats between events of at least k rings.</summary>
         public double MeanBeatsBetween(int k)
@@ -385,7 +408,7 @@ namespace Elapsong.Core
             if (t == 1) S.AcetateSinceDub += reward;
             if (t == 2) S.SealsSinceSignal += reward;
             for (int i = 0; i < t; i++) S.Currency[i] = 0;
-            if (t >= 1) { S.GhostReelCount = 0; }
+            if (t >= 2) S.GhostReelCount = 0; // the reels survive the trade for Acetate
             if (t == 3) S.AcetateSinceDub = 0;
             if (t == 4) { S.SealsSinceSignal = 0; S.AcetateSinceDub = 0; }
             S.ResetRun(S.TierCount[1] > 0 ? 1 : 0);
