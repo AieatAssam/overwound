@@ -67,9 +67,9 @@ namespace Elapsong
         {
             if (v.pointerId < PointerId.touchPointerIdBase || !(v.target is VisualElement hit)) return;
             if (!(Landed(v.pointerId - PointerId.touchPointerIdBase) is Vector2 at)) return;
-            at /= _root.panel.scaledPixelsPerPoint; if ((at - (Vector2)v.position).magnitude < 9) return;
+            at /= _root.panel.scaledPixelsPerPoint; bool slid = (at - (Vector2)v.position).magnitude >= 9; Key key = hit as Key ?? hit.GetFirstAncestorOfType<Key>(); if (key != null) key.Slid = slid; if (!slid) return;
             if (_sheet == null && !_l.ConsoleIsPanel && _grab.worldBound.Contains(at)) { _pull(v.pointerId, at.y); v.StopImmediatePropagation(); }
-            else if (hit == _modal || hit is Key || hit.GetFirstAncestorOfType<Key>() != null) v.StopImmediatePropagation();
+            else if (hit == _modal) v.StopImmediatePropagation();
         }
 
         /// <summary>Lets an element drag the drawer. Returns a way to start the drag from a given height.</summary>

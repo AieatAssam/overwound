@@ -23,6 +23,8 @@ namespace Elapsong
     sealed class Key : Button
     {
         public readonly Label Top, Main; readonly Action _act; IVisualElementScheduledItem _repeat; Vector3 _down; bool _held;
+        /// <summary>The finger landed elsewhere and slid here, so this touch may scroll but not press.</summary>
+        public bool Slid;
 
         public Key(VisualElement parent, string main, Action act, string top = null, bool repeats = false)
         {
@@ -30,9 +32,9 @@ namespace Elapsong
             RemoveFromClassList("unity-button"); focusable = true;
             if (top != null) Top = Ui.Text(this, top, "key-top");
             Main = Ui.Text(this, main, "key-main");
-            clicked += () => { if (!_held) Fire(); };
+            clicked += () => { if (!_held && !Slid) Fire(); };
             if (!repeats) return;
-            RegisterCallback<PointerDownEvent>(e => { _down = e.position; _held = false; _repeat?.Pause(); _repeat = schedule.Execute(() => { _held = true; _act(); }).StartingIn(380).Every(85); }, TrickleDown.TrickleDown);
+            RegisterCallback<PointerDownEvent>(e => { _down = e.position; _held = false; _repeat?.Pause(); if (Slid) return; _repeat = schedule.Execute(() => { _held = true; _act(); }).StartingIn(380).Every(85); }, TrickleDown.TrickleDown);
             RegisterCallback<PointerMoveEvent>(e => { if ((e.position - _down).sqrMagnitude > 144) _repeat?.Pause(); });
             RegisterCallback<PointerUpEvent>(e => _repeat?.Pause(), TrickleDown.TrickleDown);
             RegisterCallback<PointerCancelEvent>(e => _repeat?.Pause()); RegisterCallback<PointerCaptureOutEvent>(e => _repeat?.Pause());
