@@ -105,9 +105,11 @@ namespace Elapsong
         void Tap(bool down)
         {
             Stage.PressKey(down); if (!down) return;
-            Session.TapOutcome o = Session.Tap(); Haptics.Play(HapticKind.Press, o.InTime ? 1 : .45f); if (o.InTime) _keyGlow = 1;
+            Session.TapOutcome o = Session.Tap(); bool miss = o.Grade == Economy.TapGrade.Miss;
+            Haptics.Play(miss ? HapticKind.Thump : HapticKind.Press, miss ? .8f : o.InTime ? 1 : .45f); if (o.InTime) _keyGlow = 1; if (miss) { _keyGlow = 0; Stage.Miss(); }
             if (o.Sync == Economy.SyncResult.Hit) Interface.Badge("IN SYNC", "+" + Format.Number(o.Bonus), 1.6f);
-            else if (o.InTime) Interface.Badge($"IN TIME ×{Session.Eco.StreakBonus:0.0}", $"for {Session.B.streakBeats} beats", 1.1f);
+            else if (o.InTime) Interface.Badge($"IN TIME ×{Session.Eco.StreakBonus:0.0}", Session.Eco.TapRun >= 3 ? $"{Session.Eco.TapRun} in a row" : $"for {Session.B.streakBeats} beats", 1.1f);
+            else if (miss) Interface.Badge(o.Offset < 0 ? "TOO EARLY" : o.Offset > 0 ? "TOO LATE" : "OFF BEAT", o.Lost >= 1 ? "−" + Format.Number(o.Lost) + " pulses" : Session.S.FirstTapUsed ? "Streak lost" : "Tap as a lamp meets the needle", 1.3f);
         }
 
         // ---- events ----
@@ -174,6 +176,6 @@ namespace Elapsong
         void OnEnable() => AudioSettings.OnAudioConfigurationChanged += RouteChanged;
         void OnDisable() => AudioSettings.OnAudioConfigurationChanged -= RouteChanged;
         void RouteChanged(bool device) { if (Session != null && Device == null) MeasureLatency(); }
-        void MeasureLatency() { AudioSettings.GetDSPBufferSize(out int size, out _); Session.OutputLatency = NativeBridge.OutputLatencySeconds + (double)size / AudioSettings.outputSampleRate; }
+        void MeasureLatency() { AudioSettings.GetDSPBufferSize(out int size, out _); Session.OutputLatency = NativeBridge.OutputLatencySeconds + (double)size / AudioSettings.outputSampleRate; Debug.Log($"[Elapsong] audio block {size} at {AudioSettings.outputSampleRate} Hz, latency {Session.OutputLatency * 1000:0} ms"); }
     }
 }

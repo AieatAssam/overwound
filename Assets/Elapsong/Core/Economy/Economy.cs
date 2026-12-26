@@ -26,6 +26,9 @@ namespace Elapsong.Core
         // temporary boosts, not saved
         public int StreakLevel { get; private set; }
         public long StreakUntilBeat { get; private set; }
+        /// <summary>Taps in time since the last miss or pause.</summary>
+        public int TapRun { get; private set; }
+        long _lastTap = -1;
         long _syncTarget = -1, _syncBefore = -1, _syncSpent = -1;
 
         public Economy(Balance balance, GameState state) { B = balance; S = state; }
@@ -96,7 +99,7 @@ namespace Elapsong.Core
             }
             _lastPrimeMask = primes;
 
-            if (StreakLevel > 0 && beat > StreakUntilBeat) StreakLevel = 0;
+            if (StreakLevel > 0 && beat > StreakUntilBeat) { StreakLevel = 0; TapRun = 0; }
 
             pay *= Health * PrestigeMultiplier * ResonanceBonus * StreakBonus;
             S.WearBeats += 1;
@@ -277,18 +280,47 @@ namespace Elapsong.Core
 
         // ---- playing along ----
         /// <summary>A tap on the nudge key. <paramref name="beat"/> is the audible beat at touch-down. Returns true when it was in time.</summary>
-        public bool Tap(double beat)
+        public bool Tap(double beat) => Tap(beat, out _) == TapGrade.Good;
+
+        public enum TapGrade { Ignored, Good, Miss }
+
+        /// <summary>A mistimed tap ends the streak and costs <paramref name="lost"/>. The first tap ever in time is free of that, so learning costs nothing.</summary>
+        public TapGrade Tap(double beat, out double lost)
         {
-            double window = Math.Min(B.tapWindowSeconds * Bpm / 60.0, B.tapWindowBeats);
+            lost = 0;
             long near = (long)Math.Round(beat);
-            if (near < 1) return false;
-            Hits(near, out int p, out int e);
-            bool hit = (p | e) != 0 && Math.Abs(beat - near) <= window;
-            if (!hit) return false;
+            if (near < 1) return TapGrade.Ignored;
+            if (!InTime(beat))
+            {
+                StreakLevel = 0; TapRun = 0;
+                if (S.FirstTapUsed) { lost = Math.Min(MeanPerBeat() * Health * PrestigeMultiplier * B.missBeats, S.Pulses * B.missShare); S.Pulses -= lost; }
+                return TapGrade.Miss;
+            }
+            if (near == _lastTap) return TapGrade.Ignored; // one lamp, one tap
+            _lastTap = near; TapRun++;
             if (!S.FirstTapUsed) { S.FirstTapUsed = true; StreakLevel = 2; }
             else StreakLevel = Math.Min(2, StreakLevel + 1);
             StreakUntilBeat = near + B.streakBeats;
-            return true;
+            return TapGrade.Good;
+        }
+
+        bool InTime(double beat)
+        {
+            long near = (long)Math.Round(beat); if (near < 1) return false;
+            Hits(near, out int p, out int e);
+            return (p | e) != 0 && Math.Abs(beat - near) <= Math.Min(B.tapWindowSeconds * Bpm / 60.0, B.tapWindowBeats);
+        }
+
+        /// <summary>How far a tap was from the nearest beat with a lamp, in beats: below 0 early, above 0 late, 0 when none is within a beat.</summary>
+        public double Offset(double beat)
+        {
+            double best = 0;
+            for (long b = Math.Max(1, (long)Math.Floor(beat) - 1); b <= (long)Math.Floor(beat) + 2; b++)
+            {
+                Hits(b, out int p, out int e); double d = beat - b;
+                if ((p | e) != 0 && Math.Abs(d) <= 1 && (best == 0 || Math.Abs(d) < Math.Abs(best))) best = d;
+            }
+            return best;
         }
 
         public enum SyncResult { None, Hit, Miss }
@@ -301,6 +333,7 @@ namespace Elapsong.Core
             bool late = last.Count >= 3 && beat - last.Beat <= window && (last.Beat == _syncTarget || last.Beat == _syncBefore);
             long target = late ? last.Beat : next.Any ? next.Beat : -1;
             if (target < 0 || target == _syncSpent) return SyncResult.None;
+            if ((long)Math.Round(beat) != target && InTime(beat)) return SyncResult.None; // keeping time on the way there does not spend it
             _syncSpent = target;
             if (Math.Abs(beat - target) > window) return SyncResult.Miss;
             int k; double pay;
@@ -356,7 +389,7 @@ namespace Elapsong.Core
             if (t == 3) S.AcetateSinceDub = 0;
             if (t == 4) { S.SealsSinceSignal = 0; S.AcetateSinceDub = 0; }
             S.ResetRun(S.TierCount[1] > 0 ? 1 : 0);
-            StreakLevel = 0;
+            StreakLevel = 0; TapRun = 0; _lastTap = -1;
             _lastPrimeMask = 0;
             return true;
         }

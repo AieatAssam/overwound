@@ -16,7 +16,7 @@ namespace Elapsong.Core
         float _a1, _a2, _d1, _d2;       // partial amplitudes and per-sample decays
         float _noise, _noiseDecay;
         float _hpCoef, _hpX, _hpY, _lpCoef, _lp;
-        float _attack, _attackStep, _drive;
+        float _attack, _attackStep, _drive, _snap, _snapMul;
         uint _rng;
 
         public bool Active => _active;
@@ -33,21 +33,21 @@ namespace Elapsong.Core
             switch (kind)
             {
                 case VoiceKind.Woodblock:
-                    f1 = 1250; f2 = 2010; a1 = 0.75f; a2 = 0.35f; t1 = 0.040; t2 = 0.022; noise = 0.10f; noiseT = 0.004; break;
+                    f1 = 1180; f2 = 1900; a1 = 0.75f; a2 = 0.42f; t1 = 0.110; t2 = 0.055; sweep = 380; sweepT = 0.012; noise = 0.20f; noiseT = 0.006; drive = 1.2f; break;
                 case VoiceKind.SubKick:
-                    f1 = 55; sweep = 55; sweepT = 0.09; a1 = 1.0f; t1 = 0.26; noise = 0.03f; noiseT = 0.003; lp = 2500; break;
+                    f1 = 55; f2 = 165; sweep = 190; sweepT = 0.085; a1 = 0.95f; a2 = 0.30f; t1 = 0.36; t2 = 0.16; noise = 0.22f; noiseT = 0.008; drive = 2.2f; lp = 4200; break; // small speakers drop 55 Hz: the overtones and the beater carry it
                 case VoiceKind.Rimshot:
-                    f1 = 860; f2 = 1720; a1 = 0.45f; a2 = 0.35f; t1 = 0.055; t2 = 0.035; noise = 0.22f; noiseT = 0.018; hp = 500; lp = 6000; break;
+                    f1 = 860; f2 = 1720; a1 = 0.45f; a2 = 0.35f; t1 = 0.110; t2 = 0.070; noise = 0.50f; noiseT = 0.060; hp = 350; lp = 8000; drive = 1.6f; break;
                 case VoiceKind.BrushedHat:
-                    f1 = 0; a1 = 0; t1 = 0.01; noise = 0.55f; noiseT = 0.085; hp = echo ? 7000 : 5000; lp = 12000; break;
+                    f1 = 0; a1 = 0; t1 = 0.01; noise = 0.95f; noiseT = 0.130; hp = echo ? 6500 : 4200; lp = 13000; break;
                 case VoiceKind.GlassMarimba:
                     f1 = 660; f2 = 2640; a1 = 0.6f; a2 = 0.22f; t1 = 0.42; t2 = 0.12; break;
                 case VoiceKind.TapeBell:
                     f1 = 784; f2 = 2163; a1 = 0.42f; a2 = 0.20f; t1 = 0.95; t2 = 0.40; noise = 0.04f; noiseT = 0.003; break;
                 case VoiceKind.LowReed:
-                    f1 = 98; f2 = 196.4; a1 = 0.42f; a2 = 0.30f; t1 = 0.55; t2 = 0.42; drive = 1.8f; lp = 1400; break;
+                    f1 = 98; f2 = 196.4; a1 = 0.42f; a2 = 0.30f; t1 = 0.60; t2 = 0.48; drive = 2.6f; lp = 2200; break;
                 default: // AnalogPulse
-                    f1 = 130; f2 = 131.1; a1 = 0.5f; a2 = 0.3f; t1 = 0.30; t2 = 0.30; drive = 3f; lp = 900; break;
+                    f1 = 130; f2 = 131.1; a1 = 0.5f; a2 = 0.3f; t1 = 0.34; t2 = 0.34; sweep = 130; sweepT = 0.03; drive = 3.5f; lp = 1700; break;
             }
             double attack = 0.0005;
             bool tonal = f1 > 0;
@@ -72,6 +72,7 @@ namespace Elapsong.Core
             _hpX = _hpY = _lp = 0;
             _attack = 0; _attackStep = (float)(1.0 / Math.Max(1, attack * fs)); // never less than 0.5 ms, so no click
             _drive = drive;
+            _snap = kit == DrumKit.Mellotron ? 0.25f : 0.8f; _snapMul = (float)Math.Exp(-1 / (0.007 * fs)); // the first milliseconds stand out: that is the punch
             _rng = seed | 1u;
             _active = true;
         }
@@ -94,7 +95,7 @@ namespace Elapsong.Core
 
             float hp = _hpCoef * (_hpY + x - _hpX); _hpX = x; _hpY = hp;
             _lp += _lpCoef * (hp - _lp);
-            float y = _lp;
+            float y = _lp * (1 + _snap); _snap *= _snapMul;
             if (_attack < 1f) { _attack += _attackStep; y *= Math.Min(1f, _attack); }
             if (_a1 + _a2 + _noise < 1e-5f) _active = false;
             return y;

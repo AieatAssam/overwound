@@ -128,11 +128,13 @@ namespace Elapsong.Core
             return true;
         }
 
-        public struct TapOutcome { public bool InTime; public Economy.SyncResult Sync; public double Bonus; }
+        public struct TapOutcome { public Economy.TapGrade Grade; public Economy.SyncResult Sync; public double Bonus, Lost, Offset; public bool InTime => Grade == Economy.TapGrade.Good; }
         public TapOutcome Tap()
         {
             var o = new TapOutcome { Sync = Eco.TrySync(Beat, Next.Any && Next.Beat - S.LastPaidBeat <= B.telegraphBeats ? Next : default, Last, out double bonus) };
-            o.InTime = Eco.Tap(Beat); o.Bonus = bonus; return o;
+            o.Offset = Eco.Offset(Beat); o.Grade = Eco.Tap(Beat, out o.Lost); o.Bonus = bonus;
+            TapSound sound = o.Sync == Economy.SyncResult.Hit ? TapSound.Sync : o.InTime ? TapSound.Good : o.Grade == Economy.TapGrade.Miss ? TapSound.Miss : TapSound.Click;
+            Synth.Send(SynthCommand.Tap(sound, Eco.TapRun - 1)); return o;
         }
     }
 }

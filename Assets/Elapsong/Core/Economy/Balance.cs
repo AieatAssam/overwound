@@ -56,6 +56,8 @@ namespace Elapsong.Core
         public double tapWindowSeconds = 0.100, tapWindowBeats = 0.2;
         public double streak1 = 1.5, streak2 = 2.0;
         public int streakBeats = 6;
+        /// <summary>A mistimed tap costs this many beats of income, never more than a share of what is held.</summary>
+        public double missBeats = 4, missShare = 0.10;
         public double syncWindowSeconds = 0.080, syncBonus = 0.25;
 
         /// <summary>Large effects fire only for events that are at least this rare on average.</summary>

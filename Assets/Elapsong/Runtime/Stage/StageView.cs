@@ -161,6 +161,9 @@ namespace Elapsong
         Color _light = Cyan;
         /// <summary>A lamp is under the needle: the key collar answers, which shows when to tap.</summary>
         public void Pulse() => _pulse = 1;
+        /// <summary>A tap out of time: the collar flares coral.</summary>
+        public void Miss() => _miss = 1;
+        float _miss;
         public void PressKey(bool down) => _press = down ? 1 : Mathf.Min(_press, .99f);
 
         public void Pose(double beat, GameState s, Balance b, float health, float dt, int streak, float keyGlow)
@@ -181,7 +184,7 @@ namespace Elapsong
             Vector3 at = StageRig.At(t.Cx, t.Cy, -base0);
             _keyRing.transform.localPosition = at; _keyRing.transform.localScale = Vector3.one * r;
             _key.transform.localPosition = at + new Vector3(0, 0, _press * r * .10f); _key.transform.localScale = Vector3.one * r;
-            _pulse *= Mathf.Exp(-dt * 8); _collar.SetColor(Emission, new Color(1, .42f, .08f, 0) * (.75f * _pulse + .8f * keyGlow));
+            _pulse *= Mathf.Exp(-dt * 8); _miss *= Mathf.Exp(-dt * 5); _collar.SetColor(Emission, new Color(1, .42f, .08f, 0) * ((.75f * _pulse + .8f * keyGlow) * (1 - _miss)) + new Color(1, .10f, .05f, 0) * (1.1f * _miss));
             _keyCap.SetColor(Emission, new Color(.95f, .40f, .08f, 0) * (.10f * streak + .55f * keyGlow + .10f * _press));
         }
 

@@ -3,7 +3,7 @@ using System.Threading;
 
 namespace Elapsong.Core
 {
-    public enum SynthCommandKind : byte { SetRing, SetBpm, Seek, SetVolume, SetWear, SetKit, SetMix }
+    public enum SynthCommandKind : byte { SetRing, SetBpm, Seek, SetVolume, SetWear, SetKit, SetMix, Tap }
 
     public struct SynthCommand
     {
@@ -20,6 +20,8 @@ namespace Elapsong.Core
         public static SynthCommand Kit(DrumKit k) => new SynthCommand { Kind = SynthCommandKind.SetKit, Ring = (int)k };
         /// <summary>Levels of the hiss (0 to 2) and of the ghost reels (0 to 1).</summary>
         public static SynthCommand Mix(double hiss, double reels) => new SynthCommand { Kind = SynthCommandKind.SetMix, Value = hiss, Prime = (int)(reels * 1000) };
+        /// <summary>The answer to a press of TAP. Good taps climb a scale, one step for each in a row.</summary>
+        public static SynthCommand Tap(TapSound sound, int step) => new SynthCommand { Kind = SynthCommandKind.Tap, Ring = (int)sound, Prime = step };
         public static SynthCommand SetRing(int ring, int prime, bool enabled, int echo1, int echo2) =>
             new SynthCommand { Kind = SynthCommandKind.SetRing, Ring = ring, Prime = prime, Enabled = enabled, Echo1 = echo1, Echo2 = echo2 };
     }
@@ -51,6 +53,9 @@ namespace Elapsong.Core
         double _pendingBpm;
         int _seekSerial;
         float _volume = 0.8f, _volumeNow = 0.8f;
+
+        readonly TapVoice[] _taps = new TapVoice[8]; int _nextTap; uint _tapSeed = 77;
+        double _dip, _dipNow, _dipMul = 1; // the machine steps back for a moment, so the player's own sound is heard
 
         readonly TapeChain _tape;
         GhostTape _ghosts; // swapped whole by the main thread
@@ -152,7 +157,10 @@ namespace Elapsong.Core
                 }
                 _reelsNow += (_reels - _reelsNow) * 0.0005f;
                 float ghost = ghosts != null ? ghosts.Next(_segment.SampleRate) * _reelsNow : 0;
-                _tape.Process(dry, room, ghost, out float l, out float r);
+                float tap = 0; for (int v = 0; v < _taps.Length; v++) if (_taps[v].Active) tap += _taps[v].Next();
+                _tape.Process(dry, room + tap * 0.35f, ghost, out float l, out float r);
+                if (_dip > 1e-4) { _dip *= _dipMul; _dipNow += (_dip - _dipNow) * _dipIn; float open = (float)(1 - _dipNow); l *= open; r *= open; }
+                l = l * RingGain + tap; r = r * RingGain + tap;
                 _volumeNow += (_volume - _volumeNow) * 0.002f;
                 l = Loud(l * _volumeNow); r = Loud(r * _volumeNow);
                 int o = f * channels;
@@ -164,9 +172,29 @@ namespace Elapsong.Core
         // Short percussion measures loud and sounds quiet, so the output is raised 6 dB; the tallest peaks round off instead of clipping.
         static float Loud(float x)
         {
-            x *= 2; float a = Math.Abs(x); if (a <= 0.6f) return x;
-            return Math.Sign(x) * (0.6f + 0.36f * (float)Math.Tanh((a - 0.6f) / 0.36f));
+            x *= 2; float a = Math.Abs(x); if (a <= 0.5f) return x;
+            return Math.Sign(x) * (0.5f + 0.46f * (float)Math.Tanh((a - 0.5f) / 0.46f));
         }
+
+        const float RingGain = 1.35f;
+        const double DipSeconds = 0.0015;
+        double _dipIn = 1 / (DipSeconds * 48000);
+
+        void Tap(TapSound sound, int step)
+        {
+            double fs = _segment.SampleRate; double hz = TapVoice.Pitch(step); _dipIn = Math.Min(1, 1 / (DipSeconds * fs));
+            switch (sound)
+            {
+                case TapSound.Good: NextTap().Chime(fs, hz, 1, 0, 1, true, _tapSeed += 2); Dip(.40, .10); break;
+                case TapSound.Sync: // the chord opens upwards
+                    NextTap().Chime(fs, hz / 2, 1, 0, 1.6, true, _tapSeed += 2); NextTap().Chime(fs, hz / 2 * 1.5, .8f, .06, 1.6, false, _tapSeed += 2); NextTap().Chime(fs, hz, .8f, .12, 1.8, false, _tapSeed += 2);
+                    Dip(.45, .22); break;
+                case TapSound.Miss: NextTap().Snag(fs, 1, _tapSeed += 2); Dip(.70, .20); break;
+                default: NextTap().Knock(fs, 1, _tapSeed += 2); break;
+            }
+        }
+        ref TapVoice NextTap() { _nextTap = (_nextTap + 1) & 7; return ref _taps[_nextTap]; }
+        void Dip(double depth, double seconds) { _dip = depth; _dipMul = Math.Exp(-1 / (seconds * _segment.SampleRate)); }
 
         // How much of each voice reaches the room. The sub stays dry so the low end keeps its shape.
         static readonly float[] RoomSend = { 0.50f, 0.06f, 0.45f, 0.30f, 0.60f, 0.22f, 0.70f, 0.20f };
@@ -186,6 +214,7 @@ namespace Elapsong.Core
                     _nextBeat = FirstBeat(c.Value);
                     _seekSerial = c.Serial;
                     break;
+                case SynthCommandKind.Tap: Tap((TapSound)c.Ring, c.Prime); break;
                 case SynthCommandKind.SetWear: _tape.SetWear((float)c.Value); break;
                 case SynthCommandKind.SetKit: _kit = (DrumKit)c.Ring; break;
                 case SynthCommandKind.SetMix: _tape.SetHissLevel((float)c.Value); _reels = c.Prime / 1000f; break;
@@ -200,6 +229,7 @@ namespace Elapsong.Core
             double beat = _segment.BeatAt(_sample);
             _segment = new BeatSegment(_sample, beat, _segment.Bpm, rate);
             for (int v = 0; v < _voices.Length; v++) _voices[v].Stop();
+            for (int v = 0; v < _taps.Length; v++) _taps[v].Stop();
             _tape.Configure(rate);
         }
 
