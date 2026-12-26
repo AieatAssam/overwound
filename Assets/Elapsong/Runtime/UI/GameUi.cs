@@ -41,7 +41,9 @@ namespace Elapsong
             _list = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic }; _list.Add(_console, "abs");
             _fade = Ui.Box(_console, "abs"); _fade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _ledge = Ui.Box(_fade, "abs"); _ledge.style.backgroundColor = new Color(1, .90f, .76f, .22f); _ledge.style.borderTopWidth = 1; _ledge.style.borderTopColor = Color.black;
             _shade = Ui.Box(_console, "abs"); _shade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _shade.style.unityBackgroundImageTintColor = new Color(0, 0, 0, .75f);
-            Drag(_grab); Drag(_bar);
+            _pull = Drag(_grab); Drag(_bar);
+            root.RegisterCallback<PointerDownEvent>(Settle, TrickleDown.TrickleDown);
+            var behind = new VisualElement { pickingMode = PickingMode.Position }; behind.AddToClassList("fill"); root.Insert(0, behind); // Unity sends no event for a touch that meets no element, such as one on the dial
 
             _tap = new VisualElement { focusable = true, tooltip = "Tap in time" }; _tap.Add(root, "abs"); _tapLabel = Ui.Text(_tap, "TAP", "fill center"); _tapLabel.style.color = new Color(.17f, .10f, .05f); _tapLabel.style.letterSpacing = 3; _tapLabel.style.textShadow = new TextShadow { offset = new Vector2(0, 1), color = new Color(1, .95f, .82f, .25f) };
             _tap.RegisterCallback<PointerDownEvent>(e => { _tap.CapturePointer(e.pointerId); OnTap(true); }); _tap.RegisterCallback<PointerUpEvent>(e => { _tap.ReleasePointer(e.pointerId); OnTap(false); }); _tap.RegisterCallback<PointerCancelEvent>(e => OnTap(false));
@@ -51,7 +53,27 @@ namespace Elapsong
 
         static Key IconKey(VisualElement p, string icon, string name, Action a) { var k = new Key(p, "", a) { tooltip = name }; k.AddToClassList("icon-key"); k.AddToClassList("abs"); k.Clear(); Ui.Icon(k, icon); return k; }
 
-        void Drag(VisualElement e)
+        readonly Action<int, float> _pull;
+
+        /// <summary>Where a finger first landed, in points from the top left. Null when it is not known. The preview replaces this.</summary>
+        public Func<int, Vector2?> Landed = finger =>
+        {
+            for (int i = 0; i < UnityEngine.Input.touchCount; i++) { Touch t = UnityEngine.Input.GetTouch(i); if (t.fingerId == finger) return new Vector2(t.rawPosition.x, Screen.height - t.rawPosition.y); }
+            return null;
+        };
+
+        /// <summary>After a slow frame a new touch is reported where the finger is by then, not where it landed. Give a swipe that began on the drawer handle to the handle, and don't let one press a button it only slid onto.</summary>
+        void Settle(PointerDownEvent v)
+        {
+            if (v.pointerId < PointerId.touchPointerIdBase || !(v.target is VisualElement hit)) return;
+            if (!(Landed(v.pointerId - PointerId.touchPointerIdBase) is Vector2 at)) return;
+            at /= _root.panel.scaledPixelsPerPoint; if ((at - (Vector2)v.position).magnitude < 9) return;
+            if (_sheet == null && !_l.ConsoleIsPanel && _grab.worldBound.Contains(at)) { _pull(v.pointerId, at.y); v.StopImmediatePropagation(); }
+            else if (hit == _modal || hit is Key || hit.GetFirstAncestorOfType<Key>() != null) v.StopImmediatePropagation();
+        }
+
+        /// <summary>Lets an element drag the drawer. Returns a way to start the drag from a given height.</summary>
+        Action<int, float> Drag(VisualElement e)
         {
             float start = 0; int finger = -1; bool on = false, moved = false;
             e.pickingMode = PickingMode.Position;
@@ -59,6 +81,7 @@ namespace Elapsong
             e.RegisterCallback<PointerMoveEvent>(v => { if (!on || v.pointerId != finger) return; float d = start - v.position.y; if (!moved && Mathf.Abs(d) > 9) { moved = true; e.CapturePointer(v.pointerId); } if (moved) OnDrag(d); }, TrickleDown.TrickleDown);
             e.RegisterCallback<PointerUpEvent>(v => { if (v.pointerId != finger) return; float far = start - v.position.y; if (on && !moved && Mathf.Abs(far) > 9) { moved = true; OnDrag(far); } /* in a slow frame the lift can arrive with no move before it */ if (on && moved) { on = false; e.ReleasePointer(v.pointerId); OnDragEnd(start - v.position.y); } on = false; if (e.HasPointerCapture(v.pointerId)) e.ReleasePointer(v.pointerId); }, TrickleDown.TrickleDown);
             e.RegisterCallback<PointerCaptureOutEvent>(v => { if (on && moved) OnDragEnd(0); on = false; });
+            return (id, y) => { on = true; finger = id; moved = false; start = y; e.CapturePointer(id); };
         }
 
         public void Select(int tab) { _tab = tab; OnFeel?.Invoke(HapticKind.Detent, .5f); _dirty = true; Refresh(); }
