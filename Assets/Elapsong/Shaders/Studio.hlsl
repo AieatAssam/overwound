@@ -100,6 +100,8 @@ float KeyShadow(float3 positionWS)
 
 // Interleaved gradient noise: breaks up banding on the large dark gradients.
 float Dither(float2 px) { return frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715)))) - 0.5; }
+// The picture is still linear here, so the noise is scaled to stay near one step of the finished 8-bit image.
+float3 Dithered(float3 c, float2 px) { float l = max(dot(max(c, 0), 0.333), 1e-5); return c + Dither(px) * max(0.06, 1.7 * pow(l, 0.58)) / 255.0; }
 
 float3 Fresnel(float3 f0, float c) { float m = 1 - saturate(c); float m2 = m * m; return f0 + (1 - f0) * (m2 * m2 * m); }
 

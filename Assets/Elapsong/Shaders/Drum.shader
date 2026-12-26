@@ -42,7 +42,16 @@ Shader "Elapsong/Drum"
                     float2 uv = float2(x, 1 - (cell + f) / n);
                     ink += suffix ? SAMPLE_TEXTURE2D_GRAD(_Suffix, sampler_Suffix, uv, gx / float2(1, n), gy / float2(1, n)).r : SAMPLE_TEXTURE2D_GRAD(_Digits, sampler_Digits, uv, gx / float2(1, n), gy / float2(1, n)).r;
                 }
-                return ink * .2;
+                ink *= .2;
+                // A wheel too fast to read becomes one even smear instead of a stack of digits.
+                float fast = smoothstep(.30, .70, blur);
+                if (fast > 0)
+                {
+                    float smear = 0;
+                    for (int j = 0; j < 20; j++) { float2 uv = float2(x, (j + .5) / 20); smear += suffix ? 0 : SAMPLE_TEXTURE2D_LOD(_Digits, sampler_Digits, uv, 1).r; }
+                    ink = lerp(ink, smear * .05 * .6, fast);
+                }
+                return ink;
             }
 
             float4 frag(V i) : SV_Target
@@ -95,12 +104,12 @@ Shader "Elapsong/Drum"
                 if (_Mark.y > .5)
                 {
                     float2 m = float2(p.x + inner * .5 - _Mark.x * cw, p.y + .27);
-                    float dot1 = length(m) - .032;
+                    float dot1 = length(m) - .050;
                     if (_Mark.y < 1.5) { float2 t = m + float2(.010, .045); t.x -= t.y * -.25; dot1 = min(dot1, max(abs(t.x) - .017 * saturate(1 + t.y * 9), abs(t.y) - .05)); }
-                    col = lerp(col, _Ink.rgb * (_Lit > .5 ? 1 : .55), saturate(.5 - dot1 / px));
+                    col = lerp(col, _Ink.rgb * (_Lit > .5 ? 1 : .85), saturate(.5 - dot1 / px));
                 }
                 col *= lerp(.25, 1, saturate(-d / .05));
-                return float4(col * _StudioTilt.z + Dither(i.cs.xy) / 255.0, alpha);
+                return float4(Dithered(col * _StudioTilt.z, i.cs.xy), alpha);
             }
             ENDHLSL
         }

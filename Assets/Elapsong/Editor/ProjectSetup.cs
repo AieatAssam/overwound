@@ -45,7 +45,7 @@ namespace Elapsong.EditorTools
             pipeline.supportsHDR = true;
             pipeline.colorGradingMode = ColorGradingMode.HighDynamicRange;
             pipeline.colorGradingLutSize = 32;
-            pipeline.shadowDistance = 17;
+            pipeline.shadowDistance = StageRig.Distance + 1.5f;
             pipeline.shadowCascadeCount = 1;
             pipeline.mainLightShadowmapResolution = 2048;
             var so = new SerializedObject(pipeline);
@@ -84,6 +84,7 @@ namespace Elapsong.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.iOS.hideHomeButton = false;
             PlayerSettings.muteOtherAudioSources = false;
+            var ps = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]); ps.FindProperty("appleEnableProMotion").boolValue = true; ps.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void ConfigureTextures()

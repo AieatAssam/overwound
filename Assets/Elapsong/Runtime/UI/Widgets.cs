@@ -45,13 +45,13 @@ namespace Elapsong
     /// <summary>Slide across to confirm. Used where a tap would be too easy to make by accident.</summary>
     sealed class SlideKey : VisualElement
     {
-        readonly VisualElement _knob; readonly Label _label; float _x, _grab; bool _drag, _on; readonly Action _confirm; IVisualElementScheduledItem _back;
+        readonly VisualElement _knob; readonly Label _label; int _finger; float _x, _grab; bool _drag, _on; readonly Action _confirm; IVisualElementScheduledItem _back;
         public SlideKey(VisualElement parent, Action confirm)
         {
             _confirm = confirm; this.Add(parent, "slide groove"); _label = Ui.Text(this, "", "fill center tiny"); _knob = Ui.Box(this, "key slide-knob amber"); Ui.Icon(_knob, "arrow").style.unityBackgroundImageTintColor = new Color(.2f, .1f, .03f);
-            RegisterCallback<PointerDownEvent>(e => { if (!_on || e.localPosition.x > _x + 90) return; _drag = true; _grab = e.localPosition.x - _x; this.CapturePointer(e.pointerId); _back?.Pause(); e.StopPropagation(); });
-            RegisterCallback<PointerMoveEvent>(e => { if (_drag) { Move(e.localPosition.x - _grab); e.StopPropagation(); } });
-            RegisterCallback<PointerUpEvent>(e => { if (!_drag) return; this.ReleasePointer(e.pointerId); End(); });
+            RegisterCallback<PointerDownEvent>(e => { if (!_on || _drag || e.localPosition.x > _x + 90) return; _drag = true; _grab = e.localPosition.x - _x; this.CapturePointer(e.pointerId); _finger = e.pointerId; _back?.Pause(); e.StopPropagation(); });
+            RegisterCallback<PointerMoveEvent>(e => { if (_drag && e.pointerId == _finger) { Move(e.localPosition.x - _grab); e.StopPropagation(); } });
+            RegisterCallback<PointerUpEvent>(e => { if (!_drag || e.pointerId != _finger) return; End(); this.ReleasePointer(e.pointerId); });
             RegisterCallback<PointerCaptureOutEvent>(e => { if (_drag) End(); });
         }
         float Max => Mathf.Max(1, resolvedStyle.width - 80);
@@ -74,14 +74,15 @@ namespace Elapsong
 
     sealed class Fader : VisualElement
     {
-        readonly VisualElement _knob, _fill; float _v; readonly Action<float> _changed; bool _drag;
+        readonly VisualElement _knob, _fill; float _v; readonly Action<float> _changed; bool _drag; int _finger;
         public Fader(VisualElement parent, float value, Action<float> changed)
         {
-            this.Add(parent, "fader"); _changed = changed; VisualElement slot = Ui.Box(this, "groove fader-slot"); _fill = Ui.Box(slot, "fader-fill"); _knob = Ui.Box(this, "fader-knob"); _v = value;
+            this.Add(parent, "fader"); _changed = changed; VisualElement slot = Ui.Box(this, "slot fader-slot"); _fill = Ui.Box(slot, "fader-fill"); _knob = Ui.Box(this, "fader-knob"); _v = value;
             RegisterCallback<GeometryChangedEvent>(e => Paint());
-            RegisterCallback<PointerDownEvent>(e => { _drag = true; this.CapturePointer(e.pointerId); To(e.localPosition.x); e.StopPropagation(); });
-            RegisterCallback<PointerMoveEvent>(e => { if (_drag) { To(e.localPosition.x); e.StopPropagation(); } });
-            RegisterCallback<PointerUpEvent>(e => { _drag = false; this.ReleasePointer(e.pointerId); });
+            RegisterCallback<PointerDownEvent>(e => { if (_drag) return; _drag = true; _finger = e.pointerId; this.CapturePointer(e.pointerId); To(e.localPosition.x); e.StopPropagation(); });
+            RegisterCallback<PointerMoveEvent>(e => { if (_drag && e.pointerId == _finger) { To(e.localPosition.x); e.StopPropagation(); } });
+            RegisterCallback<PointerUpEvent>(e => { if (e.pointerId != _finger) return; _drag = false; this.ReleasePointer(e.pointerId); });
+            RegisterCallback<PointerCaptureOutEvent>(e => _drag = false); RegisterCallback<PointerCancelEvent>(e => _drag = false);
         }
         void To(float x) { _v = Mathf.Clamp01((x - 17) / Mathf.Max(1, resolvedStyle.width - 34)); Paint(); _changed(_v); }
         void Paint() { float w = resolvedStyle.width - 34; if (float.IsNaN(w)) return; _knob.style.left = w * _v; _fill.style.width = Mathf.Max(0, w * _v + 10); }

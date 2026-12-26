@@ -54,7 +54,7 @@ namespace Elapsong
                 s.transform.localScale = Vector3.one * .0135f; s.transform.localRotation = Quaternion.Euler(0, 0, 17 + i * 71);
                 Part("Slot", k.Sector(-.62f, .62f, 0, .13f, .47f, .15f).Build("Slot"), black, s.transform);
             }
-            Material needle = m.Make(Finish.Polished); needle.SetFloat("_Roughness", .30f); needle.SetFloat("_Lift", .92f); needle.SetColor("_BaseColor", new Color(1, .80f, .47f));
+            Material needle = m.Make(Finish.Polished); needle.SetFloat("_Roughness", .30f); needle.SetFloat("_Lift", .92f); needle.SetFloat("_Anchor", 1); needle.SetColor("_BaseColor", new Color(1, .80f, .47f));
             // The needle pivots under the cap and reaches over the rings to the scale.
             Part("Needle", NeedleMesh(k), needle);
             Part("Cap", k.Lathe(Dome(.074f, .100f, .176f), 96, .003f).Build("Cap"), brass);
@@ -136,12 +136,12 @@ namespace Elapsong
             }
         }
 
+        static readonly MeshKit Shaper = new MeshKit(); static readonly P[] Profile = new P[5];
         static void Rebuild(Reel r)
         {
             r.BuiltR0 = r.R0; r.BuiltR1 = r.R1;
-            Mesh built = new MeshKit().Lathe(new[] { new P(r.R0, 0, .35f), new P(r.R0, RingHeight), new P((r.R0 + r.R1) * .5f, RingHeight), new P(r.R1, RingHeight), new P(r.R1, 0, .35f) }, 192, .0065f).Build("Reel");
-            r.Mesh.Clear(); r.Mesh.SetVertices(built.vertices); r.Mesh.SetNormals(built.normals); r.Mesh.SetColors(built.colors); r.Mesh.SetTriangles(built.triangles, 0); r.Mesh.RecalculateBounds();
-            Kill(built);
+            Profile[0] = new P(r.R0, 0, .35f); Profile[1] = new P(r.R0, RingHeight); Profile[2] = new P((r.R0 + r.R1) * .5f, RingHeight); Profile[3] = new P(r.R1, RingHeight); Profile[4] = new P(r.R1, 0, .35f);
+            Shaper.Lathe(Profile, 192, .0065f).Build(r.Mesh);
         }
 
         /// <summary>Lights a ring's lamp after a hit.</summary>
@@ -161,7 +161,8 @@ namespace Elapsong
                 float mid = (r.R0 + r.R1) * .5f, half = (r.R1 - r.R0) * .5f;
                 float spoke = Mathf.Min(mid * Mathf.PI / r.Prime * .46f, half * .62f);
                 RingSpec spec = b.rings[r.Index]; RingState st = s.Rings[r.Index];
-                r.Mat.SetVector(Radii, new Vector4(r.R0, r.R1, spoke, r.Index));
+                bool legible = Mathf.Min(half * .50f, spoke * .95f) * 1.4f * Radius * StageRig.Unit > 5; // points
+                r.Mat.SetVector(Radii, new Vector4(r.R0, r.R1, spoke, legible ? r.Index : -1));
                 r.Mat.SetVector(Beats, new Vector4(r.Prime, spec.echo1Beat, spec.echo2Beat, st.Echoes));
                 float idle = st.Muted ? .10f : .55f, peak = st.Muted ? .3f : 2.4f;
                 r.Mat.SetVector(Lamp, new Vector4(idle + peak * r.Lamp, idle * .75f + peak * .7f * r.Eye1, idle * .75f + peak * .7f * r.Eye2, 1));

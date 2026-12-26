@@ -19,6 +19,7 @@ Shader "Elapsong/Machined"
         _WoodST ("Wood scale and offset", Vector) = (0.12,0.08,0.5,0.5)
         [HDR] _Emission ("Emission", Color) = (0,0,0,0)
         _Lift ("Brightness", Float) = 1
+        _Anchor ("Reflections fixed to the dial", Float) = 0
     }
     SubShader
     {
@@ -40,7 +41,7 @@ Shader "Elapsong/Machined"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseColor, _WoodST; float4 _Emission;
-                float _Metallic, _Roughness, _Spread, _GrainScale, _GrainDepth, _Bump, _BumpScale, _Lift;
+                float _Metallic, _Roughness, _Spread, _GrainScale, _GrainDepth, _Bump, _BumpScale, _Lift, _Anchor;
             CBUFFER_END
             TEXTURE2D(_Streaks); SAMPLER(sampler_Streaks);
             TEXTURE2D(_WoodAlbedo); SAMPLER(sampler_WoodAlbedo);
@@ -66,13 +67,13 @@ Shader "Elapsong/Machined"
                 Surf s = (Surf)0;
                 s.ws = i.ws; s.geomN = normalize(i.n); s.N = s.geomN; s.ao = i.col.r;
                 s.base = _BaseColor.rgb; s.metallic = _Metallic; s.rough = _Roughness; s.grain = _GrainDepth;
-                float3 g = 0;
+                s.anchor = _Anchor; float3 g = 0;
 
             #if defined(_WOOD)
                 float2 wuv = i.ws.xy * _WoodST.xy + _WoodST.zw;
                 float3 det = SAMPLE_TEXTURE2D(_WoodDetail, sampler_WoodDetail, wuv).rgb;
                 s.base *= SAMPLE_TEXTURE2D(_WoodAlbedo, sampler_WoodAlbedo, wuv).rgb;
-                s.N = normalize(s.N + float3((det.r - .5) * -.55, (det.g - .5) * .55, 0));
+                s.N = normalize(s.N + float3((det.r - .5) * -.30, (det.g - .5) * .30, 0));
                 s.rough = saturate(_Roughness + (det.b - .5) * .5);
                 s.across = float3(1, 0, 0); s.spread = 0.10; s.grain = 0;
             #elif defined(_GRAIN_TURNED)
@@ -95,7 +96,7 @@ Shader "Elapsong/Machined"
                 }
                 s.emission = _Emission.rgb * lerp(1, i.col.g, _Emission.a);
                 float3 col = LightSurface(s, KeyShadow(i.ws + s.geomN * .002)) * _Lift * _StudioTilt.z;
-                return float4(col + Dither(i.cs.xy) / 255.0, 1);
+                return float4(Dithered(col, i.cs.xy), 1);
             }
             ENDHLSL
         }

@@ -30,7 +30,7 @@ namespace Elapsong.Core
         double _blockHost;
         long _blocks = -1;
         int _seekSerial;
-        bool _started;
+        bool _started, _rebase;
 
         public double Beat { get; private set; }
         public double Bpm { get; private set; }
@@ -47,7 +47,7 @@ namespace Elapsong.Core
         public void JumpTo(double beat, double hostTime)
         {
             Beat = Math.Max(Beat, beat);
-            _lastHost = hostTime;
+            _lastHost = hostTime; _rebase = true;
             RequestSeek();
         }
 
@@ -56,6 +56,8 @@ namespace Elapsong.Core
         public void Tick(double hostTime, double dspTime, in ClockSnapshot snap)
         {
             if (!_started) { _started = true; _lastHost = hostTime; _blockHost = hostTime; RequestSeek(); }
+            // The first tick after a jump only finds its place: the engine may report the whole sleep as one long frame.
+            if (_rebase) { _rebase = false; _lastHost = hostTime; }
             double dt = Math.Max(0, hostTime - _lastHost);
             _lastHost = hostTime;
             double free = Beat + dt * Bpm / 60.0;

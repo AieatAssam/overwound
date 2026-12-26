@@ -27,7 +27,7 @@ namespace Elapsong.Core
         public event Action<int, GhostReel> OnPrestige;
         public event Action OnReelsChanged;
 
-        double _lastWear = -1;
+        double _lastWear = -1; bool _woke;
 
         public Session(Balance b, SaveFile file, double sampleRate, long utcMs, double monotonic)
         {
@@ -61,12 +61,14 @@ namespace Elapsong.Core
         public void Resume(long utcMs, double monotonic, double hostTime)
         {
             SettleAway(utcMs, monotonic); Stamp(utcMs, monotonic);
-            Beat = S.Beat; Clock.JumpTo(S.Beat + Lead, hostTime); Refresh();
+            _woke = true; Beat = S.Beat; Clock.JumpTo(S.Beat + Lead, hostTime); Refresh();
         }
 
         public void Tick(double hostTime, double dspTime, double dt)
         {
+            if (_woke) { _woke = false; dt = 0; }
             Clock.Tick(hostTime, dspTime, Synth.ReadSnapshot());
+            if (_resend) { _resend = false; SendAll(); }
             if (Clock.SeekRequested && Synth.Send(SynthCommand.SeekTo(Clock.Beat, Clock.SeekSerial))) Clock.SeekSent();
             Beat = Math.Max(Beat, Clock.Beat - Lead);
             S.Beat = Beat; S.PlaySeconds += dt; S.RunSeconds += dt;
@@ -81,8 +83,12 @@ namespace Elapsong.Core
             }
             while (Synth.TryReadOnset(out _)) { }
             UnlockFlag fresh = Eco.UpdateUnlocks(); if (fresh != 0) OnUnlock?.Invoke(fresh);
-            double wear = 1 - Eco.Health; if (Math.Abs(wear - _lastWear) > .002) { _lastWear = wear; Synth.Send(SynthCommand.Wear(wear)); }
+            double wear = 1 - Eco.Health; if (Math.Abs(wear - _lastWear) > .002) { _lastWear = wear; Send(SynthCommand.Wear(wear)); }
         }
+
+        bool _resend;
+        /// <summary>The queue to the audio thread fills up while no audio is rendered. What did not fit is sent again later.</summary>
+        void Send(in SynthCommand c) { if (!Synth.Send(c)) _resend = true; }
 
         void Look() { Next = Eco.NextEvent(S.LastPaidBeat, Math.Max(2, Big), B.telegraphBeats * 2); if (Next.Any && Next.Beat - S.LastPaidBeat <= B.telegraphBeats) Eco.Announce(Next); }
 
@@ -91,17 +97,17 @@ namespace Elapsong.Core
         void SendRing(int i)
         {
             RingState r = S.Rings[i]; RingSpec p = B.rings[i];
-            Synth.Send(SynthCommand.SetRing(i, p.prime, r.Owned && !r.Muted, r.Echoes >= 1 ? p.echo1Beat : 0, r.Echoes >= 2 ? p.echo2Beat : 0));
+            Send(SynthCommand.SetRing(i, p.prime, r.Owned && !r.Muted, r.Echoes >= 1 ? p.echo1Beat : 0, r.Echoes >= 2 ? p.echo2Beat : 0));
         }
 
         public void SendAll()
         {
             for (int i = 0; i < S.Rings.Length; i++) SendRing(i);
-            Clock.SetBpm(Eco.Bpm); Synth.Send(SynthCommand.Bpm(Eco.Bpm)); SendMix();
-            Synth.Send(SynthCommand.Kit(CurrentKit)); _lastWear = -1;
+            Clock.SetBpm(Eco.Bpm); Send(SynthCommand.Bpm(Eco.Bpm)); SendMix();
+            Send(SynthCommand.Kit(CurrentKit)); _lastWear = -1;
         }
 
-        public void SendMix() { Synth.Send(SynthCommand.Volume(Settings.Volume)); Synth.Send(SynthCommand.Mix(Settings.HissLevel, Settings.ReelLevel)); }
+        public void SendMix() { Send(SynthCommand.Volume(Settings.Volume)); Send(SynthCommand.Mix(Settings.HissLevel, Settings.ReelLevel)); }
         public DrumKit CurrentKit => (DrumKit)Math.Max(0, Array.FindIndex(Catalog.Kits, k => k.Id == S.Kit));
 
         bool Bought(bool ok) { if (!ok) return false; Refresh(); SendAll(); OnPurchase?.Invoke(); return true; }
@@ -111,14 +117,14 @@ namespace Elapsong.Core
         public bool BuyPreservation() => Bought(Eco.BuyPreservation());
         public void ToggleMute(int ring) { S.Rings[ring].Muted = !S.Rings[ring].Muted; SendRing(ring); }
         public void ToggleReel(GhostReel r) { r.Muted = !r.Muted; OnReelsChanged?.Invoke(); }
-        public void SetKit(string id) { S.Kit = id; Synth.Send(SynthCommand.Kit(CurrentKit)); OnReelsChanged?.Invoke(); }
+        public void SetKit(string id) { S.Kit = id; Send(SynthCommand.Kit(CurrentKit)); OnReelsChanged?.Invoke(); }
 
         public bool Prestige(int tier)
         {
             if (!Eco.Prestige(tier, out GhostReel reel)) return false;
             CatalogItem fresh = Catalog.Grant(S);
-            Refresh(); SendAll(); OnPrestige?.Invoke(tier, reel); OnReelsChanged?.Invoke();
-            if (fresh != null) OnGrant?.Invoke(fresh);
+            Refresh(); SendAll(); if (fresh != null) OnGrant?.Invoke(fresh);
+            OnPrestige?.Invoke(tier, reel); OnReelsChanged?.Invoke();
             return true;
         }
 

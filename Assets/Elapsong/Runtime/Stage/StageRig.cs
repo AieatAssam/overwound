@@ -10,9 +10,11 @@ namespace Elapsong
     /// </summary>
     public sealed class StageRig : MonoBehaviour
     {
-        public const float Unit = 100f, Distance = 13f;
+        public const float Unit = 100f, Distance = 24f;
         public Camera Cam { get; private set; }
         public Vector2 Size { get; private set; }  // world units
+        /// <summary>Panel point the camera stands in front of: the dial, so the needle and the marks behind it line up.</summary>
+        public Vector2 Focus { get; set; }
         Light _key;
         static readonly int Tilt = Shader.PropertyToID("_StudioTilt"), Centre = Shader.PropertyToID("_StudioCentre");
 
@@ -43,8 +45,9 @@ namespace Elapsong
         {
             Size = sizePoints / Unit;
             var mid = new Vector3(Size.x * .5f, -Size.y * .5f, 0);
-            Vector3 eye = mid + new Vector3(tilt.x * .55f, tilt.y * .55f, -Distance);
+            Vector3 eye = new Vector3(Focus.x, Focus.y, 0) + new Vector3(tilt.x * .55f, tilt.y * .55f, -Distance);
             Cam.transform.SetPositionAndRotation(eye, Quaternion.identity);
+            Cam.nearClipPlane = Distance - Mathf.Clamp(Mathf.Min(Size.x, Size.y) * .62f, 1.5f, 5); Cam.farClipPlane = Distance + 1.5f; // a shallow slab keeps the shadow map sharp
             float n = Cam.nearClipPlane, k = n / Distance;
             Cam.projectionMatrix = Matrix4x4.Frustum((0 - eye.x) * k, (Size.x - eye.x) * k, (-Size.y - eye.y) * k, (0 - eye.y) * k, n, Cam.farClipPlane);
             var from = new Vector3(-3.6f + tilt.x * 2.4f, 5.6f + tilt.y * 2.4f, -7.5f);

@@ -21,7 +21,7 @@ namespace Elapsong
 
         SaveStore _store; AudioDriver _audio; UIDocument _doc; PanelSettings _panel;
         Vector2 _window; Rect _safe; float _scale = 1, _drawer = -1, _dragFrom, _drawerV; bool _dragging, _placed; Detent _detent = Detent.Half;
-        Vector2 _tilt, _rest; float _saveIn = 15, _meterSlide, _keyGlow, _lastFlash = -9; int _ghostJob; bool _reduceMotion, _dim; int _layoutKey; double _hostAtPause;
+        Vector2 _tilt, _rest; float _saveIn = 15, _meterSlide, _keyGlow, _lastFlash = -9; int _ghostJob; bool _reduceMotion, _dim, _paused; int _layoutKey; double _hostAtPause;
 
         void Start()
         {
@@ -80,14 +80,14 @@ namespace Elapsong
             else { i.SafeLeft = sa.xMin / scale; i.SafeRight = (px.x - sa.xMax) / scale; i.SafeTop = (px.y - sa.yMax) / scale; i.SafeBottom = sa.yMin / scale; }
             if (!console) i.Detent = Detent.Peek;
             Layout rest = LayoutSolver.Solve(i); float want = i.Detent == Detent.Peek ? rest.DrawerPeek : i.Detent == Detent.Half ? rest.DrawerHalf : rest.DrawerFull;
-            if (_drawer < 0 || !_placed || rest.ConsoleIsPanel) _drawer = want;
+            if (_drawer < 0 || !_placed || rest.ConsoleIsPanel || _window != new Vector2(i.Width, i.Height)) _drawer = want;
             else if (!_dragging && _drawer != want) { float dt = Mathf.Min(Dt, .05f); _drawer = Mathf.SmoothDamp(_drawer, want, ref _drawerV, .11f, 9999, dt); if (Mathf.Abs(_drawer - want) < .3f) { _drawer = want; _drawerV = 0; } }
             int key = HashCode.Combine(px, scale, i.SafeTop + i.SafeBottom * 7 + i.SafeLeft * 31, _drawer, HashCode.Combine(console, i.ShowWaterfall, i.LeftHanded, s.Has(UnlockFlag.Meter), s.Has(UnlockFlag.Tabs)));
             if (!force && _placed && key == _layoutKey) return;
             _layoutKey = key; _placed = true; _scale = scale; _window = new Vector2(i.Width, i.Height); _panel.scaleMode = PanelScaleMode.ConstantPixelSize; _panel.scale = scale;
             i.DrawerHeight = _drawer; Layout = LayoutSolver.Solve(i);
             Stage.Arrange(Layout, _window, i.SafeTop, i.LeftHanded); Stage.ShowMeter(s.Has(UnlockFlag.Meter), 1);
-            Interface.Arrange(Layout, _window, Stage.CounterBox, Stage.BpmBox, Stage.MeterBox); Interface.ShowConsole(console, s.Has(UnlockFlag.Tabs)); Interface.Refresh();
+            Interface.Arrange(Layout, _window, Stage.CounterBox, Stage.BpmBox, Stage.MeterBox, Stage.KeyShift, Stage.Lift); Interface.ShowConsole(console, s.Has(UnlockFlag.Tabs)); Interface.Refresh();
         }
 
         public void SetDetent(Detent d) => _detent = d;
@@ -112,7 +112,7 @@ namespace Elapsong
         // ---- events ----
         void Beat(BeatResult r)
         {
-            Balance b = Session.B; int big = Session.Big;
+            Balance b = Session.B; int big = Session.Big; if (r.Count > 0) Stage.Pulse();
             for (int i = 0; i < b.rings.Length; i++)
             {
                 bool prime = (r.PrimeMask >> i & 1) != 0, echo = (r.EchoMask >> i & 1) != 0; if (!prime && !echo) continue;
@@ -150,23 +150,27 @@ namespace Elapsong
             Haptics.Enabled = s.Haptics; Screen.sleepTimeout = s.KeepAwake ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
             _reduceMotion = NativeBridge.ReduceMotion; _dim = s.ReduceFlashes || NativeBridge.DimFlashingLights || _reduceMotion;
             Application.targetFrameRate = s.HighFrameRate && !NativeBridge.LowPowerMode ? 120 : 60;
-            AudioSettings.GetDSPBufferSize(out int size, out _); Session.OutputLatency = NativeBridge.OutputLatencySeconds + (double)size / AudioSettings.outputSampleRate; _saveIn = Mathf.Min(_saveIn, 2);
+            MeasureLatency(); _saveIn = Mathf.Min(_saveIn, 2);
         }
         void ApplyLook() { Stage.ApplyLook(Session.S.Faceplate, Session.S.Theme); _saveIn = Mathf.Min(_saveIn, 2); }
 
         void Save()
         {
             _saveIn = 15; if (_store == null) return; Session.Stamp(Utc, NativeBridge.MonotonicSeconds);
-            try { _store.Write(Session.File); } catch (IOException e) { Debug.LogWarning("[Elapsong] save failed: " + e.Message); }
+            try { _store.Write(Session.File); } catch (Exception e) { Debug.LogWarning("[Elapsong] save failed: " + e.Message); }
         }
 
         void OnApplicationPause(bool paused)
         {
             if (Session == null || Device != null) return;
-            if (paused) { Save(); return; }
+            _paused = paused; if (paused) { Save(); return; }
             Session.Resume(Utc, NativeBridge.MonotonicSeconds, Host); ApplySettings(); Haptics.Prepare(); _rest = Vector2.zero;
             if (Session.Away.Any && Session.Away.Counted >= 60 && !Interface.ModalOpen) Interface.OpenAway(Session.Away); Session.ClearAway();
         }
-        void OnApplicationQuit() { if (Session != null) Save(); }
+        void OnApplicationQuit() { if (Session != null && !_paused) Save(); }
+        void OnEnable() => AudioSettings.OnAudioConfigurationChanged += RouteChanged;
+        void OnDisable() => AudioSettings.OnAudioConfigurationChanged -= RouteChanged;
+        void RouteChanged(bool device) { if (Session != null && Device == null) MeasureLatency(); }
+        void MeasureLatency() { AudioSettings.GetDSPBufferSize(out int size, out _); Session.OutputLatency = NativeBridge.OutputLatencySeconds + (double)size / AudioSettings.outputSampleRate; }
     }
 }

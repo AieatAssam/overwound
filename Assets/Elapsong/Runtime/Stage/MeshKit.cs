@@ -11,9 +11,12 @@ namespace Elapsong
         readonly List<Color> _c = new List<Color>();
         readonly List<int> _t = new List<int>();
 
-        public Mesh Build(string name)
+        public Mesh Build(string name) => Build(new Mesh { name = name });
+
+        /// <summary>Refills an existing mesh, for parts that change shape while they move.</summary>
+        public Mesh Build(Mesh m)
         {
-            var m = new Mesh { name = name, indexFormat = _v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+            m.Clear(); m.indexFormat = _v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
             m.SetVertices(_v); m.SetNormals(_n); m.SetColors(_c); m.SetTriangles(_t, 0); m.RecalculateBounds();
             _v.Clear(); _n.Clear(); _c.Clear(); _t.Clear();
             return m;

@@ -35,17 +35,19 @@ def key(name, w, h, r, top, bot, edge, pressed=False, glow=None, rim=.5):
     pad = 4; W, H = w + pad * 2, h + pad * 2
     d, x, y = sdf(W, H, r, pad + (.4 if pressed else 0)); t = np.clip((y + h / 2) / h, 0, 1)
     rgb = np.zeros(d.shape + (3,)); al = np.zeros(d.shape)
-    ds, _, _ = sdf(W, H, r, pad); sh = np.roll(np.roll(ds, int((.6 if pressed else 1.6) * K), 0), int((.2 if pressed else .5) * K), 1)
+    ds, _, _ = sdf(W, H, r, pad); sh = np.roll(np.roll(ds, int((.6 if pressed else 1.7) * K), 0), int((.3 if pressed else 1.1) * K), 1)
     rgb, al = over(rgb, al, np.zeros_like(rgb), .62 * np.clip(np.exp(-np.maximum(sh, 0) / (.8 if pressed else 1.5)), 0, 1) * (1 if not pressed else .7) * smooth(3.9, 2.4, sh))
-    if glow is not None: rgb, al = over(rgb, al, np.ones_like(rgb) * c(glow), .38 * np.exp(-np.maximum(ds, 0) / 1.3) * smooth(3.9, 2.0, ds))
+    if glow is not None: rgb, al = over(rgb, al, np.ones_like(rgb) * c(glow), .16 * np.exp(-np.maximum(ds, 0) / 1.1) * smooth(3.9, 2.0, ds))
     body = c(top) * (1 - t[..., None]) + c(bot) * t[..., None]
     inner = np.exp(np.minimum(d, 0) / 1.1)
-    body = body * (1 - .42 * inner * np.clip(t * 1.4 - .3, 0, 1))[..., None]
-    hi = inner ** 2 * np.clip(1.1 - t * 2.6, 0, 1) * (rim * (.35 if pressed else 1))
+    gy, gx = np.gradient(d); gl = np.maximum(np.hypot(gx, gy), 1e-6); facing = (gx * -.45 + gy * -.89) / gl # edges that look towards the key light at the upper left
+    body = body * (1 - .42 * inner * np.clip(-facing, 0, 1))[..., None]
+    hi = inner ** 2 * np.clip(facing, 0, 1) * (rim * (.35 if pressed else 1))
     body = body + (c('fff4da') - body) * hi[..., None]
     rgb, al = over(rgb, al, np.ones_like(rgb) * c(edge), cov(d - .55)); rgb, al = over(rgb, al, body, cov(d)); save(name, rgb, al)
 
-well('well', 40, 40, 8, '1d1a17'); well('well_soft', 40, 40, 8, '29251f', .6); well('groove', 24, 24, 12, '0d0b0a')
+well('well', 40, 40, 8, '1d1a17'); well('well_soft', 40, 40, 8, '29251f', .6); well('groove', 24, 24, 12, '0d0b0a'); well('slot', 16, 10, 5, '0d0b0a')
+save('fade', np.ones((32, 8, 3)), np.repeat(smooth(0, 1, np.linspace(0, 1, 32))[:, None], 8, 1))
 key('key_dark', 40, 40, 7, '4b4640', '2f2b27', '100e0c', rim=.42); key('key_dark_down', 40, 40, 7, '2c2824', '38332d', '100e0c', True, rim=.2)
 key('key_amber', 40, 40, 7, 'ffdf9f', 'f0a640', '3a1d08', glow='ff8a1c', rim=.9); key('key_amber_down', 40, 40, 7, 'f3b75c', 'ffd58a', '3a1d08', True, glow='ff8a1c')
 key('key_off', 40, 40, 7, '6b6050', '4d4437', '14100c', rim=.35)

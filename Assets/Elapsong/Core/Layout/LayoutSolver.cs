@@ -84,15 +84,15 @@ namespace Elapsong.Core
             // The dial is measured against at least the Half drawer, so opening Full slides over it instead of shrinking it.
             float steady = Math.Min(drawer, o.DrawerHalf);
             float room = h - hud - steady - Gap * 2;
-            float shelf = mini ? 0 : regular ? 56 : 40;
+            float shelf = mini ? 0 : regular ? 60 : 46;
             float widest = regular ? w - 96 : mini ? w - 16 : w * .85f;
             float d = Math.Min(Math.Min(widest, room - shelf - (regular ? 14 : 0)), MaxDial);
             float rest = room - shelf - d;
-            const float minFall = 84;
+            float minFall = regular ? 150 : 84;
             if (i.ShowWaterfall && !mini && rest < minFall)
             {
                 float smaller = room - shelf - minFall;
-                if (smaller >= Math.Max(MinDial, d * .86f)) { d = smaller; rest = minFall; }
+                if (smaller >= Math.Max(MinDial, d * (regular ? .78f : .86f))) { d = smaller; rest = minFall; }
             }
             if (d < 120) { o.Dial = default; o.Shelf = default; d = 0; }
             else
@@ -108,17 +108,17 @@ namespace Elapsong.Core
                     o.Waterfall = new Box(i.SafeLeft, y, w, i.SafeTop + h - steady - y);
                 }
             }
-            float t = regular ? 88 : mini ? 64 : 64;
+            float t = regular ? 92 : mini ? 64 : 76;
             float cx = i.LeftHanded ? i.SafeLeft + 16 + t / 2 : i.SafeLeft + w - 16 - t / 2;
             if (!i.ShowConsole) { t = regular ? 104 : 92; cx = i.SafeLeft + w / 2; }
-            float cy = i.ShowConsole ? o.Console.Y + 16 + t / 2 : o.Console.Cy;
+            float cy = i.ShowConsole ? o.Console.Y + (mini ? 12 : 16) + t / 2 : o.Console.Cy;
             o.Tap = new Box(cx - t / 2, cy - t / 2, t, t);
         }
 
         static void Wide(in LayoutInput i, float w, float h, float text, ref Layout o)
         {
             o.ConsoleIsPanel = true;
-            float p = w >= 700 ? Clamp(300, (h < 480 ? .40f : .34f) * w, 420) : Clamp(264, .44f * w, 300);
+            float p = w >= 700 ? Clamp(300, (h < 480 ? .42f : .34f) * w, 420) : Clamp(264, .44f * w, 300);
             p = Math.Min(w * .5f, p * (1 + (text - 1) * .4f));
             float stage = w - p, left = i.LeftHanded ? i.SafeLeft + p : i.SafeLeft;
             o.Console = new Box(i.LeftHanded ? i.SafeLeft : i.SafeLeft + stage, i.SafeTop, p, h);

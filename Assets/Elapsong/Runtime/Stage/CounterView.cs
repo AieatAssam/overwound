@@ -6,7 +6,7 @@ namespace Elapsong
     public sealed class CounterView : MonoBehaviour
     {
         Material _mat; int _digits, _suffixes; bool _lit; Transform _face; GameObject _rim; MeshKit _kit;
-        readonly float[] _pos = new float[12], _blur = new float[12], _dim = new float[12]; double _shown = -1; float _suffix;
+        readonly float[] _pos = new float[12], _blur = new float[12], _dim = new float[12]; double _shown = -1, _last; int _group; float _suffix; Vector2 _size;
         static readonly int Pos = Shader.PropertyToID("_Pos"), Blur = Shader.PropertyToID("_Blur"), Dim = Shader.PropertyToID("_Dim"), Mark = Shader.PropertyToID("_Mark"), Shape = Shader.PropertyToID("_Shape");
 
         public static Mesh Quad()
@@ -29,18 +29,19 @@ namespace Elapsong
         {
             transform.localPosition = StageRig.At(centre.x, centre.y, -plate / StageRig.Unit);
             _face.localPosition = new Vector3(0, 0, -.004f); _face.localScale = new Vector3(size.x / 100, size.y / 100, 1);
-            _rim.GetComponent<MeshFilter>().sharedMesh = _kit.Frame(size / 100, .045f, .022f, .014f).Build("Rim");
+            if (size == _size) return; _size = size;
+            var rim = _rim.GetComponent<MeshFilter>(); if (rim.sharedMesh) { if (Application.isPlaying) Destroy(rim.sharedMesh); else DestroyImmediate(rim.sharedMesh); }
+            rim.sharedMesh = _kit.Frame(size / 100, .045f, .022f, .014f).Build("Rim");
             _mat.SetVector(Shape, new Vector4(size.x / size.y, .12f, _digits, _suffixes));
         }
 
         public void Set(double value, float dt, bool instant)
         {
-            if (_shown < 0 || instant || value < _shown * .5) _shown = value; else _shown += (value - _shown) * (1 - System.Math.Exp(-dt * 9));
-            double before = _pos[_digits - 1];
+            if (_shown < 0 || instant || value < _shown * .5) _shown = value; else _shown += (value - _shown) * (1 - System.Math.Exp(-dt * 16));
             double v = _shown; int group = 0;
             if (!_lit) while (v >= 999999.5 || (group > 0 && v >= 999.9995)) { v /= group == 0 ? 1e6 : 1e3; group++; if (group > 14) break; }
             if (group > 0) v *= 1000; // three decimals
-            double unit = 1; bool leading = true;
+            bool same = group == _group; double unit = 1; bool leading = true;
             for (int i = _digits - 1; i >= 0; i--)
             {
                 double x = v / unit, whole = System.Math.Floor(x), f = x - whole;
@@ -48,9 +49,10 @@ namespace Elapsong
                 double roll = i == _digits - 1 ? (group == 0 ? Settle(f) : f) : System.Math.Max(0, (f - (1 - 1.0 / unit)) * unit);
                 if (_lit) roll = 0;
                 float next = (float)(whole % 10 + System.Math.Min(1, roll));
-                float d = Mathf.Abs(next - _pos[i]); d = Mathf.Min(d, 10 - d); _blur[i] = instant ? 0 : Mathf.Clamp01(Mathf.Max(0, d - .06f) * 1.6f);
+                float d = same ? (float)System.Math.Min(9, System.Math.Abs(v - _last) / unit) : 0; if (i < _digits - 1 && d < 1) d = 0; _blur[i] = instant ? 0 : Mathf.Clamp01(Mathf.Max(0, d - .06f) * 1.6f);
                 _pos[i] = next; unit *= 10;
             }
+            _last = v; _group = group;
             for (int i = 0; i < _digits; i++) { if (Mathf.FloorToInt(_pos[i]) != 0 || i == _digits - 1) leading = false; _dim[i] = leading ? 1 : 0; }
             float target = group == 0 ? 0 : group + 1; _suffix = instant ? target : Mathf.MoveTowards(_suffix, target, dt * 5);
             _pos[_digits] = _suffix; _blur[_digits] = 0; _dim[_digits] = 0;

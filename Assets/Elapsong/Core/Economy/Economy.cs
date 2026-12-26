@@ -26,7 +26,7 @@ namespace Elapsong.Core
         // temporary boosts, not saved
         public int StreakLevel { get; private set; }
         public long StreakUntilBeat { get; private set; }
-        long _syncTarget = -1, _syncSpent = -1;
+        long _syncTarget = -1, _syncBefore = -1, _syncSpent = -1;
 
         public Economy(Balance balance, GameState state) { B = balance; S = state; }
 
@@ -298,7 +298,7 @@ namespace Elapsong.Core
         {
             bonus = 0;
             double window = B.syncWindowSeconds * Bpm / 60.0;
-            bool late = last.Count >= 3 && beat - last.Beat <= window && last.Beat == _syncTarget;
+            bool late = last.Count >= 3 && beat - last.Beat <= window && (last.Beat == _syncTarget || last.Beat == _syncBefore);
             long target = late ? last.Beat : next.Any ? next.Beat : -1;
             if (target < 0 || target == _syncSpent) return SyncResult.None;
             _syncSpent = target;
@@ -316,7 +316,7 @@ namespace Elapsong.Core
         }
 
         /// <summary>Marks the event currently being counted down, which is the only one that accepts a sync.</summary>
-        public void Announce(in Upcoming next) { if (next.Any) _syncTarget = next.Beat; }
+        public void Announce(in Upcoming next) { if (next.Any && next.Beat != _syncTarget) { _syncBefore = _syncTarget; _syncTarget = next.Beat; } }
 
         // ---- prestige ----
         public double TierCounter(int t)

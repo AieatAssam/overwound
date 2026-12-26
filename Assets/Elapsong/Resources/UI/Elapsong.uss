@@ -14,6 +14,7 @@ Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unit
 .well { background-image: resource("UI/well"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36; -unity-slice-scale: 0.3333px; }
 .well-soft { background-image: resource("UI/well_soft"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36; -unity-slice-scale: 0.3333px; }
 .groove { background-image: resource("UI/groove"); -unity-slice-left: 35; -unity-slice-right: 35; -unity-slice-top: 35; -unity-slice-bottom: 35; -unity-slice-scale: 0.3333px; }
+.slot { background-image: resource("UI/slot"); -unity-slice-left: 18; -unity-slice-right: 18; -unity-slice-top: 14; -unity-slice-bottom: 14; -unity-slice-scale: 0.3333px; }
 .sheet { background-image: resource("UI/sheet"); -unity-slice-left: 72; -unity-slice-right: 72; -unity-slice-top: 72; -unity-slice-bottom: 72; -unity-slice-scale: 0.3333px; }
 .ticket { background-image: resource("UI/ticket"); -unity-slice-left: 40; -unity-slice-right: 40; -unity-slice-top: 40; -unity-slice-bottom: 40; -unity-slice-scale: 0.3333px; }
 
@@ -21,7 +22,7 @@ Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unit
 .key:active { background-image: resource("UI/key_dark_down"); translate: 0 1px; }
 .key Label { -unity-text-align: middle-center; }
 .key.off { background-image: resource("UI/key_off"); }
-.key.off Label { color: rgb(172, 156, 128); }
+.key.off Label { color: rgb(214, 198, 168); }
 .key.amber { background-image: resource("UI/key_amber"); }
 .key.amber Label { color: rgb(50, 26, 8); text-shadow: 0 1px 0 rgba(255, 240, 205, 0.55); }
 .key.amber:active { background-image: resource("UI/key_amber_down"); }
@@ -74,3 +75,4 @@ Label { padding: 0; margin: 0; color: rgb(236, 224, 200); font-size: 17px; -unit
 .large .card .small { font-size: 15px; }
 .large .card .key-top { font-size: 14px; }
 .large .tab Label { font-size: 18px; }
+.large .tab { max-width: 176px; }

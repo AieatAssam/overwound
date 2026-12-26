@@ -88,18 +88,18 @@ Shader "Elapsong/Ring"
                 s.groove = g.r * .8 + g.g * .6; s.rough = saturate(s.rough + g.b * .10);
                 s.base *= 1 + s.groove * _GrainDepth * .7;
 
-                float bevel = min(half1 * .12, .011);
+                float bevel = min(half1 * .12, .011), wide = max(bevel, px * 2.2); // never narrower than the pixels that have to show it
                 float d = Window(p);
                 float open = 0, rimCap = 0;
                 if (_WindowDepth > .01)
                 {
-                    float2 e = float2(px, 0);
+                    float2 e = float2(px * 1.5, 0);
                     float2 grad = float2(Window(p + e.xy) - Window(p - e.xy), Window(p + e.yx) - Window(p - e.yx));
                     float2 dir = grad / max(length(grad), 1e-5); // away from the window
                     float2 dirW = normalize(TransformObjectToWorldDir(float3(dir, 0), false).xy + 1e-6);
-                    float onBevel = saturate(1 - d / bevel) * step(0, d) * face * _WindowDepth;
+                    float onBevel = saturate(1 - max(d, 0) / wide) * (bevel / wide) * face * _WindowDepth; // carries on inside the edge, so its pixels blend like with like
                     s.N = normalize(s.N + float3(-dirW, 0) * onBevel * .85);
-                    s.rough = saturate(s.rough + onBevel * .22); rimCap = saturate(1.4 - d / bevel) * step(-px, d) * face;
+                    s.rough = saturate(s.rough + onBevel * .22); rimCap = saturate(1.4 - d / wide) * face;
                     s.spread *= 1 - onBevel * .8;
                     open = saturate(.5 - d / px) * face * _WindowDepth;
                 }
@@ -139,7 +139,7 @@ Shader "Elapsong/Ring"
                     ink = SAMPLE_TEXTURE2D(_Numerals, sampler_Numerals, cell).r;
                     lip = SAMPLE_TEXTURE2D(_Numerals, sampler_Numerals, cell + float2(0, .055 / 8)).r;
                 }
-                ink *= face * (_Beats.x < 4 && _Beats.w > .5 ? 0 : 1); lip *= _Beats.x < 4 && _Beats.w > .5 ? 0 : 1; lip = saturate(lip * face - ink);
+                ink *= step(0, _Radii.w) * face * (_Beats.x < 4 && _Beats.w > .5 ? 0 : 1); lip *= step(0, _Radii.w); lip *= _Beats.x < 4 && _Beats.w > .5 ? 0 : 1; lip = saturate(lip * face - ink);
                 s.base = lerp(s.base, s.base * .10, ink); s.rough = lerp(s.rough, .6, ink); s.ao *= 1 - ink * .5;
                 s.base *= 1 + lip * .35;
 
@@ -166,7 +166,7 @@ Shader "Elapsong/Ring"
                     col = lerp(col, LightSurface(t, shadow * sh) + _LampColor.rgb * glow * .015, open);
                 }
                 col *= _StudioTilt.z;
-                return float4(col + Dither(i.cs.xy) / 255.0, 1);
+                return float4(Dithered(col, i.cs.xy), 1);
             }
             ENDHLSL
         }

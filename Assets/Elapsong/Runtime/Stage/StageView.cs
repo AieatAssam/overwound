@@ -21,7 +21,12 @@ namespace Elapsong
         Materials _m; StageAssets _a; readonly MeshKit _kit = new MeshKit();
         Material _gunmetal, _champagne, _black, _screw, _glow, _meterMat, _keyCap, _glass;
         GameObject _wood, _hud, _console, _scope, _scopeGlass, _meter, _meterFace, _glowQuad, _key, _keyRing;
-        readonly List<GameObject> _screws = new List<GameObject>(); Mesh _screwMesh, _slotMesh;
+        readonly List<GameObject> _screws = new List<GameObject>(); int _screwsUsed; Mesh _screwMesh, _slotMesh;
+        /// <summary>How far the printed legend has to move to sit on the raised key, in points.</summary>
+        public Vector2 KeyShift { get; private set; }
+        /// <summary>0 with the drawer flush, 1 when it rides over the dial.</summary>
+        public float Lift { get; private set; }
+        Material _collar; float _pulse;
         Transform _deck; Box _fall; Layout _layout; Vector2 _window;
         float _age = 9, _strength, _rays, _needle = 1, _needleV, _press;
         static readonly int Align = Shader.PropertyToID("_StudioAlign"), State = Shader.PropertyToID("_State"), Value = Shader.PropertyToID("_Value"), Emission = Shader.PropertyToID("_Emission");
@@ -51,8 +56,8 @@ namespace Elapsong
             _glow = new Material(assets.glow); _glow.SetColor("_Color", Cyan);
             _glowQuad = Part("Alignment light", CounterView.Quad(), _glow);
 
-            _keyRing = Part("Key collar", _kit.Lathe(new[] { new MeshKit.P(.80f, .02f, .3f), new MeshKit.P(.80f, .16f), new MeshKit.P(.86f, .20f), new MeshKit.P(.97f, .20f), new MeshKit.P(1, .15f), new MeshKit.P(1, 0, .4f) }, 128, .012f).Build("Collar"), _m.Make(Finish.Champagne));
-            _keyCap = _m.Make(Finish.Ivory);
+            _keyRing = Part("Key collar", _kit.Lathe(new[] { new MeshKit.P(.80f, .02f, .3f), new MeshKit.P(.80f, .16f), new MeshKit.P(.86f, .20f), new MeshKit.P(.97f, .20f), new MeshKit.P(1, .15f), new MeshKit.P(1, 0, .4f) }, 128, .012f).Build("Collar"), _collar = _m.Make(Finish.Champagne));
+            _keyCap = _m.Make(Finish.Ivory); _keyCap.SetFloat("_Lift", 1.65f);
             var cap = new List<MeshKit.P>(); for (int i = 0; i <= 10; i++) { float t = i / 10f; cap.Add(new MeshKit.P(.70f * t, .20f + .07f * t * t)); }
             cap.Add(new MeshKit.P(.765f, .25f)); cap.Add(new MeshKit.P(.775f, .21f)); cap.Add(new MeshKit.P(.775f, 0, .3f));
             _key = Part("Key", _kit.Lathe(cap, 128, .01f).Build("Key"), _keyCap);
@@ -71,41 +76,44 @@ namespace Elapsong
 
         static void Swap(GameObject g, Mesh m) { var f = g.GetComponent<MeshFilter>(); if (f.sharedMesh) { if (Application.isPlaying) Destroy(f.sharedMesh); else DestroyImmediate(f.sharedMesh); } f.sharedMesh = m; }
 
+        readonly Dictionary<GameObject, Vector4> _sizes = new Dictionary<GameObject, Vector4>();
         void PlatePart(GameObject g, Box b, float radius, float height, float bevel, float skirt = .5f)
         {
+            var size = new Vector4(b.W, b.H, radius, height); if (_sizes.TryGetValue(g, out Vector4 was) && was == size) { g.transform.localPosition = StageRig.At(b.Cx, b.Cy); return; } _sizes[g] = size;
             Swap(g, _kit.Plate(new Vector2(b.W, b.H) / StageRig.Unit, radius / StageRig.Unit, height / StageRig.Unit, bevel / StageRig.Unit, 1, default, 0, skirt).Build(g.name));
             g.transform.localPosition = StageRig.At(b.Cx, b.Cy);
         }
 
         void Screw(float x, float y, float z, float r)
         {
-            int i = _screws.Count; var s = Part("Screw", _screwMesh, _screw); _screws.Add(s); if (z > 8) s.transform.SetParent(_deck, false);
+            int i = _screwsUsed++; bool made = i >= _screws.Count; if (made) _screws.Add(Part("Screw", _screwMesh, _screw)); GameObject s = _screws[i]; s.SetActive(true); s.transform.SetParent(z > 8 ? _deck : transform, false);
             s.transform.localPosition = StageRig.At(x, y, -z / StageRig.Unit); s.transform.localScale = Vector3.one * r / StageRig.Unit;
             s.transform.localRotation = Quaternion.Euler(0, 0, 23 + i * 67);
-            var slot = Part("Slot", _slotMesh, _glass); slot.transform.SetParent(s.transform, false);
+            if (!made) return; var slot = Part("Slot", _slotMesh, _glass); slot.transform.SetParent(s.transform, false);
         }
 
         public void Arrange(in Layout l, Vector2 window, float safeTop, bool leftHanded = false)
         {
-            _layout = l; _window = window;
+            _layout = l; _window = window; Rig.Focus = l.Dial.W > 0 ? new Vector2(l.Dial.Cx, -l.Dial.Cy) / StageRig.Unit : new Vector2(window.x, -window.y) / (2 * StageRig.Unit);
             _wood.transform.localPosition = StageRig.At(window.x / 2, window.y / 2, .01f);
             _wood.transform.localScale = new Vector3(window.x / StageRig.Unit + 4, window.y / StageRig.Unit + 4, 1);
-            foreach (GameObject s in _screws) { if (Application.isPlaying) Destroy(s); else DestroyImmediate(s); } _screws.Clear();
+            foreach (GameObject s in _screws) s.SetActive(false); _screwsUsed = 0;
 
             const float plate = 7, over = 30; // plates run past the edges of the glass
             Box h = l.Hud; float left = h.X, right = h.Right;
             if (left < 80 && !(l.ConsoleIsPanel && leftHanded)) left = -over; if (window.x - right < 80 && !(l.ConsoleIsPanel && !leftHanded)) right = window.x + over;
             PlatePart(_hud, new Box(left, -over, right - left, h.Bottom + over), 5, plate, 1.6f);
             Box c = l.Console; float cl = c.X < 80 ? -over : c.X, cr = window.x - c.Right < 80 ? window.x + over : c.Right, ct = l.ConsoleIsPanel ? -over : c.Y;
-            PlatePart(_console, new Box(cl, ct, cr - cl, window.y + over - ct), 5, plate + 3, 1.8f);
+            PlatePart(_console, new Box(cl, ct, cr - cl, window.y + over * 2), 5, plate + 3, 1.8f);
             // A drawer opened over the dial rides in front of it, shrunk just enough to stay on the interface grid.
             float lift = l.ConsoleIsPanel || l.Dial.W <= 0 ? 0 : .8f * Mathf.SmoothStep(0, 1, (l.Dial.Bottom + 60 - c.Y) / 50), shrink = 1 - lift / StageRig.Distance;
-            Vector3 mid = StageRig.At(window.x / 2, window.y / 2); _deck.localScale = new Vector3(shrink, shrink, 1); _deck.localPosition = new Vector3(mid.x * (1 - shrink), mid.y * (1 - shrink), -lift);
+            Vector3 mid = Rig.Focus; Lift = lift / .8f; _deck.localScale = new Vector3(shrink, shrink, 1); _deck.localPosition = new Vector3(mid.x * (1 - shrink), mid.y * (1 - shrink), -lift);
             float sr = l.Class == LayoutClass.Regular || window.x >= 900 ? 5.5f : 4.2f, inset = sr + 6;
             Screw(h.X + inset, h.Bottom - inset, plate, sr); Screw(h.Right - inset, h.Bottom - inset, plate, sr);
             if (!l.ConsoleIsPanel) { Screw(c.X + inset, c.Y + inset, plate + 3, sr); Screw(c.Right - inset, c.Y + inset, plate + 3, sr); }
             else { Screw(c.X + inset, Mathf.Max(c.Y, 6) + inset, plate + 3, sr); Screw(c.Right - inset, Mathf.Max(c.Y, 6) + inset, plate + 3, sr); Screw(c.X + inset, c.Bottom - inset, plate + 3, sr); Screw(c.Right - inset, c.Bottom - inset, plate + 3, sr); }
 
+            float kh = (Inside(l.Tap, l.Console) ? .10f : 0) + l.Tap.W / 200 * .26f; KeyShift = (new Vector2(l.Tap.Cx, l.Tap.Cy) - new Vector2(Rig.Focus.x, -Rig.Focus.y) * StageRig.Unit) * (kh / (StageRig.Distance - kh));
             Dial.gameObject.SetActive(l.Dial.W > 0);
             if (l.Dial.W > 0) Dial.Place(new Vector2(l.Dial.Cx, l.Dial.Cy), l.Dial.W);
             _glowQuad.SetActive(l.Dial.W > 0);
@@ -115,12 +123,14 @@ namespace Elapsong
             if (fall)
             {
                 float m = window.x >= 700 ? 22 : 14; Box w = l.Waterfall; _fall = new Box(w.X + m, w.Y + 4, w.W - m * 2, w.H - 16);
-                Swap(_scope, _kit.Frame(new Vector2(_fall.W, _fall.H) / StageRig.Unit, .10f, .045f, .035f).Build("Scope frame")); _scope.transform.localPosition = StageRig.At(_fall.Cx, _fall.Cy);
-                Swap(_scopeGlass, _kit.Plate(new Vector2(_fall.W, _fall.H) / StageRig.Unit, .10f, .004f, .001f).Build("Scope well")); _scopeGlass.transform.localPosition = StageRig.At(_fall.Cx, _fall.Cy);
+                var fs = new Vector4(_fall.W, _fall.H, 1, 1);
+                if (!_sizes.TryGetValue(_scope, out Vector4 old) || old != fs) { _sizes[_scope] = fs; Swap(_scope, _kit.Frame(new Vector2(_fall.W, _fall.H) / StageRig.Unit, .10f, .045f, .035f).Build("Scope frame")); Swap(_scopeGlass, _kit.Plate(new Vector2(_fall.W, _fall.H) / StageRig.Unit, .10f, .004f, .001f).Build("Scope well")); }
+                _scope.transform.localPosition = StageRig.At(_fall.Cx, _fall.Cy);
+                _scopeGlass.transform.localPosition = StageRig.At(_fall.Cx, _fall.Cy);
             }
 
             float ch = Mathf.Min(38, h.H * .50f); if (l.Class == LayoutClass.Regular || (l.ConsoleIsPanel && window.y > 600)) ch = 44;
-            float cy = h.Y + (h.H < 60 ? h.H * .46f : h.H * .40f);
+            float cy = h.Y + (h.H < 60 ? h.H * .38f : h.H * (l.ConsoleIsPanel ? .34f : .40f));
             CounterBox = new Box(h.X + 16, cy - ch / 2, ch * 4.3f, ch); BpmBox = new Box(h.Right - 16 - ch * 1.9f, cy - ch / 2, ch * 1.9f, ch);
             Pulses.Place(new Vector2(CounterBox.Cx, cy), new Vector2(CounterBox.W, ch), plate); Bpm.Place(new Vector2(BpmBox.Cx, cy), new Vector2(BpmBox.W, ch), plate);
         }
@@ -129,7 +139,7 @@ namespace Elapsong
         public void ShowMeter(bool on, float slide)
         {
             on &= _layout.Shelf.W > 0; _meter.SetActive(on); if (!on) return;
-            bool big = _layout.Shelf.H > 55; float mw = big ? 124 : 92, mh = big ? 74 : 56;
+            bool big = _window.x >= 700 && _window.y >= 700; float mw = big ? 148 : 92, mh = big ? 88 : 56;
             float x = _layout.Shelf.X + 2, y = _layout.Shelf.Bottom - mh - 6;
             var b = new Box(x - (1 - slide) * 200, y, mw, mh);
             if (b.W != MeterBox.W || b.H != MeterBox.H || b.X != MeterBox.X || b.Y != MeterBox.Y)
@@ -142,6 +152,8 @@ namespace Elapsong
 
         /// <summary>Starts the light of an alignment. Strength 1 is an ordinary Triad.</summary>
         public void Celebrate(float strength, float rays) { _age = 0; _strength = strength; _rays = rays; }
+        /// <summary>A lamp is under the needle: the key collar answers, which shows when to tap.</summary>
+        public void Pulse() => _pulse = 1;
         public void PressKey(bool down) => _press = down ? 1 : Mathf.Min(_press, .99f);
 
         public void Pose(double beat, GameState s, Balance b, float health, float dt, int streak, float keyGlow)
@@ -149,8 +161,8 @@ namespace Elapsong
             Dial.Pose(beat, s, b, dt);
             if (_layout.Waterfall.W > 0) { Vector3 c = StageRig.At(_fall.Cx, _fall.Cy); Waterfall.Pose(new Vector2(c.x, c.y), new Vector2(_fall.W - 6, _fall.H - 6) / 200, dt); }
 
-            _age += dt; float k = _strength * Mathf.Exp(-_age * 2.6f) * Mathf.Clamp01(_age * 24 + .15f);
-            Shader.SetGlobalVector(Align, new Vector4(Cyan.r, Cyan.g, Cyan.b, k * .62f));
+            _age += dt; float k = _strength * Mathf.Exp(-Mathf.Max(0, _age - .05f) * 5.5f) * Mathf.Clamp01(_age * 20);
+            Shader.SetGlobalVector(Align, new Vector4(Cyan.r, Cyan.g, Cyan.b, k * 1.1f));
             _glow.SetVector(State, new Vector4(_age, _age < 3 ? _strength : 0, _rays, 1.9f)); _glowQuad.SetActive(_layout.Dial.W > 0 && _age < 3 && _strength > 0);
 
             // The meter movement is a damped spring with a little overshoot, like the real thing.
@@ -162,6 +174,7 @@ namespace Elapsong
             Vector3 at = StageRig.At(t.Cx, t.Cy, -base0);
             _keyRing.transform.localPosition = at; _keyRing.transform.localScale = Vector3.one * r;
             _key.transform.localPosition = at + new Vector3(0, 0, _press * r * .10f); _key.transform.localScale = Vector3.one * r;
+            _pulse *= Mathf.Exp(-dt * 8); _collar.SetColor(Emission, new Color(1, .42f, .08f, 0) * (.75f * _pulse + .8f * keyGlow));
             _keyCap.SetColor(Emission, new Color(.95f, .40f, .08f, 0) * (.10f * streak + .55f * keyGlow + .10f * _press));
         }
 

@@ -44,16 +44,18 @@ namespace Elapsong.Core
 
         public SaveFile Load()
         {
+            bool unread = false;
             foreach (string path in new[] { _main, _backup })
             {
                 if (!File.Exists(path)) continue;
                 string json;
-                try { json = File.ReadAllText(path); } catch (IOException) { continue; }
+                try { json = File.ReadAllText(path); } catch (Exception) { unread = true; continue; }
                 LoadStatus status = SaveCodec.Decode(json, _rings, out SaveFile file);
                 if (status == LoadStatus.Newer) { _blocked = true; return null; }
                 if (file != null) return file;
-                try { File.Copy(path, path + ".corrupt", true); } catch (IOException) { }
+                try { File.Copy(path, path + ".corrupt", true); } catch (Exception) { }
             }
+            if (unread) _blocked = true; // a save exists but could not be opened: never replace it with a new game
             return null;
         }
     }
