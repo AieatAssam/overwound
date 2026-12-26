@@ -67,7 +67,7 @@ namespace Elapsong.EditorTools
         static void ConfigurePlayer()
         {
             PlayerSettings.companyName = "Aieat";
-            PlayerSettings.productName = "Elapsong";
+            PlayerSettings.productName = "Overwound";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.showUnityLogo = false; PlayerSettings.SplashScreen.backgroundColor = new Color(.09f, .075f, .06f);
             PlayerSettings.iOS.SetiPhoneLaunchScreenType(iOSLaunchScreenType.ImageAndBackgroundConstant); PlayerSettings.iOS.SetiPadLaunchScreenType(iOSLaunchScreenType.ImageAndBackgroundConstant);

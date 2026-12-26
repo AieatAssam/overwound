@@ -34,7 +34,7 @@ namespace Elapsong
             _console = Ui.Box(root, "abs"); _console.pickingMode = PickingMode.Position;
             _grab = new VisualElement(); _grab.Add(_console, "abs"); var pill = Ui.Box(_grab, "pill abs"); pill.style.left = Length.Percent(50); pill.style.marginLeft = -20; pill.style.top = 21;
             _bar = Ui.Box(_console, "row abs"); _tabs = Ui.Box(_bar, "row grow");
-            _brand = Ui.Box(_bar, "grow"); var bt = Ui.Text(_brand, "ELAPSONG", "print"); bt.style.fontSize = 21; bt.style.letterSpacing = 9; Ui.Text(_brand, "POLYRHYTHM RECORDER", "tiny").style.fontSize = 11;
+            _brand = Ui.Box(_bar, "grow"); var bt = Ui.Text(_brand, "OVERWOUND", "print"); bt.style.fontSize = 21; bt.style.letterSpacing = 9; Ui.Text(_brand, "POLYRHYTHM RECORDER", "tiny").style.fontSize = 11;
             string[] names = { "RINGS", "TAPE", "REEL" };
             for (int i = 0; i < 3; i++) { int t = i; var b = new Button(() => Select(t)) { text = "" }; b.RemoveFromClassList("unity-button"); b.Add(_tabs, "tab"); Ui.Text(b, names[i]); _tabKeys[i] = b; }
             _amount = new Key(_bar, "×1", () => { _buy = (_buy + 1) % 3; _amount.Main.Set(_buy == 0 ? "×1" : _buy == 1 ? "×10" : "MAX"); Refresh(); }) { tooltip = "Levels per purchase" }; _amount.style.width = 52; _amount.style.height = 52; _amount.style.paddingLeft = _amount.style.paddingRight = 2; _amount.Main.style.fontSize = 15;
@@ -249,7 +249,7 @@ namespace Elapsong
             Toggle("Play alone", "Pause music from other apps", s.SoloAudio, x => s.SoloAudio = x);
             Ui.Text(b, "FEEL", "section"); Toggle("Haptics", null, s.Haptics, x => s.Haptics = x); Toggle("Softer light", "Dims alignment flashes", s.ReduceFlashes, x => s.ReduceFlashes = x); Toggle("Left-handed", "Moves the TAP key", s.LeftHanded, x => s.LeftHanded = x);
             Toggle("Keep screen on", null, s.KeepAwake, x => s.KeepAwake = x); Toggle("Smoother motion", "Up to 120 frames a second, uses more battery", s.HighFrameRate, x => s.HighFrameRate = x);
-            Ui.Text(b, "ABOUT", "section"); Ui.Text(b, "Elapsong. No ads, no purchases, nothing leaves this device. Set in Barlow by Jeremy Tribby, SIL Open Font Licence.", "small wrap");
+            Ui.Text(b, "ABOUT", "section"); Ui.Text(b, "Overwound. No ads, no purchases, nothing leaves this device. Set in Barlow by Jeremy Tribby, SIL Open Font Licence.", "small wrap");
         }
 
         public void OpenWorkshop()

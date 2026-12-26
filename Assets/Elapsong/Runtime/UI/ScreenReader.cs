@@ -24,7 +24,7 @@ namespace Elapsong
             if (!same)
             {
                 _tree = new AccessibilityHierarchy(); _nodes.Clear(); _shown.Clear(); _shown.AddRange(_now);
-                _summary = _tree.AddNode("Elapsong"); _summary.role = AccessibilityRole.StaticText;
+                _summary = _tree.AddNode("Overwound"); _summary.role = AccessibilityRole.StaticText;
                 foreach (VisualElement e in _now)
                 {
                     AccessibilityNode n = _tree.AddNode(Say(e)); n.role = AccessibilityRole.Button; _nodes.Add(n); VisualElement target = e;
