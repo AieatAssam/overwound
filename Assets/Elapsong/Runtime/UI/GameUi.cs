@@ -32,7 +32,7 @@ namespace Elapsong
             _crate = IconKey(_shelf, "crate", "Workshop and crate", OpenWorkshop); _gear = IconKey(_shelf, "gear", "Settings", OpenSettings);
 
             _console = Ui.Box(root, "abs"); _console.pickingMode = PickingMode.Position;
-            _grab = new VisualElement(); _grab.Add(_console, "abs"); var pill = Ui.Box(_grab, "pill abs"); pill.style.left = Length.Percent(50); pill.style.marginLeft = -20; pill.style.top = 7;
+            _grab = new VisualElement(); _grab.Add(_console, "abs"); var pill = Ui.Box(_grab, "pill abs"); pill.style.left = Length.Percent(50); pill.style.marginLeft = -20; pill.style.top = 21;
             _bar = Ui.Box(_console, "row abs"); _tabs = Ui.Box(_bar, "row grow");
             _brand = Ui.Box(_bar, "grow"); var bt = Ui.Text(_brand, "ELAPSONG", "print"); bt.style.fontSize = 21; bt.style.letterSpacing = 9; Ui.Text(_brand, "POLYRHYTHM RECORDER", "tiny").style.fontSize = 11;
             string[] names = { "RINGS", "TAPE", "REEL" };
@@ -55,9 +55,9 @@ namespace Elapsong
         {
             float start = 0; int finger = -1; bool on = false, moved = false;
             e.pickingMode = PickingMode.Position;
-            e.RegisterCallback<PointerDownEvent>(v => { if (_l.ConsoleIsPanel || on) return; on = true; finger = v.pointerId; moved = false; start = v.position.y; }, TrickleDown.TrickleDown);
+            e.RegisterCallback<PointerDownEvent>(v => { if (_l.ConsoleIsPanel || on) return; on = true; finger = v.pointerId; moved = false; start = v.position.y; if (v.target == e) e.CapturePointer(v.pointerId); /* a brisk swipe leaves the narrow handle before it has moved far enough to count as a drag */ }, TrickleDown.TrickleDown);
             e.RegisterCallback<PointerMoveEvent>(v => { if (!on || v.pointerId != finger) return; float d = start - v.position.y; if (!moved && Mathf.Abs(d) > 9) { moved = true; e.CapturePointer(v.pointerId); } if (moved) OnDrag(d); }, TrickleDown.TrickleDown);
-            e.RegisterCallback<PointerUpEvent>(v => { if (v.pointerId != finger) return; if (on && moved) { on = false; e.ReleasePointer(v.pointerId); OnDragEnd(start - v.position.y); } on = false; }, TrickleDown.TrickleDown);
+            e.RegisterCallback<PointerUpEvent>(v => { if (v.pointerId != finger) return; float far = start - v.position.y; if (on && !moved && Mathf.Abs(far) > 9) { moved = true; OnDrag(far); } /* in a slow frame the lift can arrive with no move before it */ if (on && moved) { on = false; e.ReleasePointer(v.pointerId); OnDragEnd(start - v.position.y); } on = false; if (e.HasPointerCapture(v.pointerId)) e.ReleasePointer(v.pointerId); }, TrickleDown.TrickleDown);
             e.RegisterCallback<PointerCaptureOutEvent>(v => { if (on && moved) OnDragEnd(0); on = false; });
         }
 
@@ -83,7 +83,7 @@ namespace Elapsong
             Box c = l.Console; _console.At(c.X, c.Y, c.W, window.y - c.Y);
             float m = 14, top = l.ConsoleIsPanel ? 14 : 20; bool tapHere = l.Tap.Cy > c.Y && l.Tap.Cx > c.X && l.Tap.Cx < c.Right && l.Tap.Y < c.Y + 40;
             bool left = tapHere && l.Tap.Cx < c.Cx; float cut = tapHere ? l.Tap.W + 12 : 0;
-            _grab.Show(!l.ConsoleIsPanel); _grab.At(0, 0, c.W, 26); _bar.At(m + (left ? cut : 0), top + (tapHere ? (l.Tap.H - 52) / 2 - 4 : 0), c.W - m * 2 - cut, 52);
+            _grab.Show(!l.ConsoleIsPanel); _grab.At(0, -14, c.W, 40); _bar.At(m + (left ? cut : 0), top + (tapHere ? (l.Tap.H - 52) / 2 - 4 : 0), c.W - m * 2 - cut, 52);
             float ly = top + (tapHere ? Mathf.Max(52, l.Tap.H) : 52) + (tapHere ? 16 : 10); float foot = l.ConsoleIsPanel && l.Tap.Cx > c.X && l.Tap.Cx < c.Right && !tapHere ? c.Bottom - l.Tap.Y + 8 : 0;
             _list.At(m, ly, c.W - m * 2, Mathf.Max(0, (l.ConsoleIsPanel ? c.H - foot : window.y - c.Y) - ly)); _list.contentContainer.style.paddingBottom = Mathf.Max(8, window.y - c.Bottom + 8);
             // where the TAP key sits below the list, the cards slide in under the plate that carries it

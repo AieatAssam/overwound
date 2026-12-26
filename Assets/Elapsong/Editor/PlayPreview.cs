@@ -85,6 +85,12 @@ namespace Elapsong.EditorTools
                     case "buy": app.Session.S.Pulses += 1e7; app.Session.BuyLevels(int.Parse(p[1]), 1); break;
                     case "bounce": app.Session.Prestige(0); break;
                     case "tap": app.TapForPreview(); break;
+                    case "touch": // touch:0 down, 1 move, 3 up, then x and y in points
+                    {
+                        var root = UnityEngine.Object.FindAnyObjectByType<UnityEngine.UIElements.UIDocument>().rootVisualElement; var at = new Vector2(float.Parse(p[2]), float.Parse(p[3]));
+                        var t = new Touch { fingerId = 0, phase = (TouchPhase)int.Parse(p[1]), position = at, deltaTime = .016f, tapCount = 1, pressure = 1 }; UnityEngine.UIElements.EventBase e = t.phase == TouchPhase.Began ? UnityEngine.UIElements.PointerDownEvent.GetPooled(t) : t.phase == TouchPhase.Moved ? UnityEngine.UIElements.PointerMoveEvent.GetPooled(t) : (UnityEngine.UIElements.EventBase)UnityEngine.UIElements.PointerUpEvent.GetPooled(t);
+                        var hit = root.panel.Pick(at); using (e) root.panel.visualTree.SendEvent(e); Debug.Log($"[Elapsong] touch {t.phase} {at} over {hit?.GetType().Name} {string.Join(" ", hit?.GetClasses() ?? new string[0])} captured {UnityEngine.UIElements.PointerCaptureHelper.GetCapturingElement(root.panel, UnityEngine.UIElements.PointerId.touchPointerIdBase)} drawer {app.Layout.Console.H:F0} top {app.Layout.Console.Y:F0}"); break;
+                    }
                     case "close": app.Interface.CloseSheet(); break;
                 }
             }
