@@ -48,7 +48,7 @@ namespace Elapsong
         readonly VisualElement _knob; readonly Label _label; int _finger; float _x, _grab; bool _drag, _on; readonly Action _confirm; IVisualElementScheduledItem _back;
         public SlideKey(VisualElement parent, Action confirm)
         {
-            _confirm = confirm; this.Add(parent, "slide groove"); _label = Ui.Text(this, "", "fill center tiny"); _knob = Ui.Box(this, "key slide-knob amber"); Ui.Icon(_knob, "arrow").style.unityBackgroundImageTintColor = new Color(.2f, .1f, .03f);
+            _confirm = confirm; this.Add(parent, "slide groove"); _label = Ui.Text(this, "", "fill center tiny"); _knob = Ui.Box(this, "key slide-knob coral"); Ui.Icon(_knob, "arrow").style.unityBackgroundImageTintColor = new Color(.2f, .1f, .03f);
             RegisterCallback<PointerDownEvent>(e => { if (!_on || _drag || e.localPosition.x > _x + 90) return; _drag = true; _grab = e.localPosition.x - _x; this.CapturePointer(e.pointerId); _finger = e.pointerId; _back?.Pause(); e.StopPropagation(); });
             RegisterCallback<PointerMoveEvent>(e => { if (_drag && e.pointerId == _finger) { Move(e.localPosition.x - _grab); e.StopPropagation(); } });
             RegisterCallback<PointerUpEvent>(e => { if (!_drag || e.pointerId != _finger) return; End(); this.ReleasePointer(e.pointerId); });
@@ -57,7 +57,7 @@ namespace Elapsong
         float Max => Mathf.Max(1, resolvedStyle.width - 80);
         void Move(float x) { _x = Mathf.Clamp(x, 0, Max); _knob.style.left = 4 + _x; _label.style.opacity = 1 - _x / Max * 1.4f; }
         void End() { _drag = false; bool go = _x > Max * .9f; if (go) _confirm(); _back = schedule.Execute(() => { Move(_x * .78f); if (_x < .5f) { Move(0); _back.Pause(); } }).Every(16); }
-        public void Look(bool on, string text) { _on = on; _label.Set(text); _knob.EnableInClassList("amber", on); _knob.EnableInClassList("off", !on); pickingMode = on ? PickingMode.Position : PickingMode.Ignore; }
+        public void Look(bool on, string text) { _on = on; _label.Set(text); _knob.EnableInClassList("coral", on); _knob.EnableInClassList("off", !on); pickingMode = on ? PickingMode.Position : PickingMode.Ignore; }
     }
 
     sealed class Switch : VisualElement

@@ -104,9 +104,9 @@ Shader "Elapsong/Drum"
                 if (_Mark.y > .5)
                 {
                     float2 m = float2(p.x + inner * .5 - _Mark.x * cw, p.y + .27);
-                    float dot1 = length(m) - .050;
-                    if (_Mark.y < 1.5) { float2 t = m + float2(.010, .045); t.x -= t.y * -.25; dot1 = min(dot1, max(abs(t.x) - .017 * saturate(1 + t.y * 9), abs(t.y) - .05)); }
-                    col = lerp(col, _Ink.rgb * (_Lit > .5 ? 1 : .85), saturate(.5 - dot1 / px));
+                    float dot1 = length(m) - .046;
+                    if (_Mark.y < 1.5) { float2 t = float2(.006, -.004) , e = float2(-.034, -.112) - t, a = m - t; float f = saturate(dot(a, e) / dot(e, e)); dot1 = min(dot1, length(a - e * f) - lerp(.040, .009, f)); } // a tapering tail
+                    col = lerp(col, _Ink.rgb * (_Lit > .5 ? 1 : .58 + .8 * m.y), saturate(.5 - dot1 / px));
                 }
                 col *= lerp(.25, 1, saturate(-d / .05));
                 return float4(Dithered(col * _StudioTilt.z, i.cs.xy), alpha);

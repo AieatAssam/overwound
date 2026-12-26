@@ -19,7 +19,7 @@ namespace Elapsong
         Materials _materials;
         readonly List<Reel> _reels = new List<Reel>(), _leaving = new List<Reel>(); float _wind = -1, _windEnd;
         const float Stagger = .075f, Travel = .62f;
-        static readonly int Radii = Shader.PropertyToID("_Radii"), Beats = Shader.PropertyToID("_Beats"), Lamp = Shader.PropertyToID("_Lamp"), Needle = Shader.PropertyToID("_StudioNeedle");
+        static readonly int Radii = Shader.PropertyToID("_Radii"), Plate = Shader.PropertyToID("_Plate"), Beats = Shader.PropertyToID("_Beats"), Lamp = Shader.PropertyToID("_Lamp"), Needle = Shader.PropertyToID("_StudioNeedle");
         public float Radius { get; private set; } = 1;
 
         GameObject Part(string n, Mesh m, Material mat, Transform parent = null)
@@ -35,6 +35,7 @@ namespace Elapsong
             _materials = m; var k = new MeshKit();
             Material champagne = m.Make(Finish.Champagne), black = m.Make(Finish.Black), brass = m.Make(Finish.Brass), tape = m.Make(Finish.Tape), steel = m.Make(Finish.Steel);
 
+            tape.SetColor("_BaseColor", new Color(.17f, .13f, .11f)); // the deck stays darker than the tape seen through the reels, so each ring reads as one object
             Part("Bezel", k.Lathe(new[] { new P(.930f, .020f, .5f), new P(.930f, .074f), new P(.945f, .092f), new P(.984f, .092f), new P(1, .072f), new P(1, 0, .5f) }, 256, .005f).Build("Bezel"), champagne);
             Part("Tape pack", k.Lathe(new[] { new P(0, .004f, .8f), new P(.55f, .004f, .8f), new P(.90f, .004f, .45f) }, 256, 0).Build("Pack"), tape);
             Part("Scale", k.Lathe(new[] { new P(.872f, .004f, .4f), new P(.872f, .030f, .9f), new P(.931f, .030f, .55f) }, 256, .004f).Build("Scale"), black);
@@ -76,7 +77,7 @@ namespace Elapsong
         {
             // A ridged blade: two facets meeting along the spine, so it always splits light from dark.
             var m = new Mesh { name = "Needle" }; var v = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>(); var c = new List<Color>();
-            float[] y = { -.02f, .80f, .845f, .905f, .952f }; float[] w = { .0135f, .0062f, .0062f, .026f, .026f }; const float z = .128f, h = .016f;
+            float[] y = { -.02f, .80f, .845f, .905f, .952f }; float[] w = { .0082f, .0082f, .0082f, .026f, .026f }; const float z = .128f, h = .016f;
             for (int side = -1; side <= 1; side += 2)
                 for (int i = 0; i + 1 < y.Length; i++)
                 {
@@ -194,8 +195,12 @@ namespace Elapsong
                 float mid = (r.R0 + r.R1) * .5f, half = (r.R1 - r.R0) * .5f;
                 float spoke = Mathf.Min(mid * Mathf.PI / r.Prime * .46f, half * .62f);
                 RingSpec spec = b.rings[r.Index];
-                bool legible = Mathf.Min(half * .50f, spoke * .95f) * 1.4f * Radius * StageRig.Unit > 5; // points
-                r.Mat.SetVector(Radii, new Vector4(r.R0, r.R1, spoke, legible ? r.Index : -1));
+                // The prime is engraved on the free spoke nearest the far side, which is made wide enough to carry it.
+                float point = 1 / Mathf.Max(1e-4f, Radius * StageRig.Unit), tall = Mathf.Min(half * .66f, 11 * point); int free = -1;
+                for (int k = 1; k < r.Prime; k++) if (!(r.Echoes > 0 && k == spec.echo1Beat) && !(r.Echoes > 1 && k == spec.echo2Beat) && (free < 0 || Mathf.Abs(k - r.Prime * .5f) < Mathf.Abs(free - r.Prime * .5f))) free = k;
+                if (tall < 2.2f * point) free = -1;
+                r.Mat.SetVector(Radii, new Vector4(r.R0, r.R1, spoke, r.Index));
+                r.Mat.SetVector(Plate, new Vector4(free, Mathf.Max(spoke, tall * (r.Prime > 9 ? .98f : .72f)), tall, point));
                 r.Mat.SetVector(Beats, new Vector4(r.Prime, spec.echo1Beat, spec.echo2Beat, r.Echoes));
                 float idle = muted ? .10f : .55f, peak = muted ? .3f : 2.4f;
                 r.Mat.SetVector(Lamp, new Vector4(idle + peak * r.Lamp, idle * .75f + peak * .7f * r.Eye1, idle * .75f + peak * .7f * r.Eye2, 1));

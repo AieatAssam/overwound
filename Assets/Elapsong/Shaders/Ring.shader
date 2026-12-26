@@ -12,6 +12,7 @@ Shader "Elapsong/Ring"
         [NoScaleOffset] _Streaks ("Streaks", 2D) = "gray" {}
         [NoScaleOffset] _Numerals ("Numerals", 2D) = "black" {}
         _Radii ("Inner, outer, spoke half width, numeral cell", Vector) = (0.4, 0.6, 0.04, 0)
+        _Plate ("Numeral spoke, its half width, numeral half height, one point", Vector) = (-1, 0, 0, .005)
         _Beats ("Prime, echo 1, echo 2, echoes owned", Vector) = (5, 2, 3, 0)
         _Lamp ("Lamp levels: notch, echo 1, echo 2, all", Vector) = (0.5, 0.4, 0.4, 1)
         [HDR] _LampColor ("Lamp colour", Color) = (3.6, 0.72, 0.05, 1)
@@ -30,7 +31,7 @@ Shader "Elapsong/Ring"
             #pragma target 3.5
             #include "Surface.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _BaseColor, _Radii, _Beats, _Lamp, _LampColor;
+                float4 _BaseColor, _Radii, _Plate, _Beats, _Lamp, _LampColor;
                 float _Roughness, _Spread, _GrainScale, _GrainDepth, _WindowDepth;
             CBUFFER_END
             TEXTURE2D(_Streaks); SAMPLER(sampler_Streaks);
@@ -55,7 +56,8 @@ Shader "Elapsong/Ring"
                 float k = floor(a / step1);
                 float local = a - (k + .5) * step1;
                 // Straight-sided spokes: measure from the two spoke centre lines rather than by angle.
-                float side = r * sin(step1 * .5 - abs(local)) - _Radii.z;
+                float near = k + (local < 0 ? 0 : 1); near -= floor(near / _Beats.x) * _Beats.x;
+                float side = r * sin(step1 * .5 - abs(local)) - (abs(near - _Plate.x) < .5 ? _Plate.y : _Radii.z); // one spoke is wide enough to carry the numeral
                 side = step1 * .5 - abs(local) > 1.57 ? r : side;
                 float rim = half1 * .50 - abs(r - mid);
                 float cr = min(half1 * .20, .02);
@@ -105,13 +107,13 @@ Shader "Elapsong/Ring"
 
                 // Lamps: a bar in the notch, hollow eyes on the echo spokes.
                 float2 q0 = AtBeat(p, 0);
-                float lampW = min(_Radii.z * .42, half1 * .30), lampH = half1 * .62;
+                float pt = _Plate.w, lampW = max(min(_Radii.z * .42, half1 * .30), min(half1 * .36, 1.7 * pt)), lampH = half1 * .66; // never too small to read; a lamp may overhang a thin spoke
                 float dBar = RoundBox(q0, float2(lampW, lampH), lampW);
                 float lit = saturate(.5 - (dBar + bevel * .5) / px);
                 float seat = saturate(.5 - (dBar - bevel * .9) / px);
                 float glow = _Lamp.x * exp(-max(dBar, 0) / (half1 * .28));
                 float core = _Lamp.x * lit * (1 + .8 * saturate(1 - abs(q0.x) / lampW));
-                float eyeR = min(_Radii.z * .72, half1 * .42);
+                float eyeR = max(min(_Radii.z * .72, half1 * .42), min(half1 * .70, 3.1 * pt));
                 [unroll] for (int e2 = 0; e2 < 2; e2++)
                 {
                     float own = step(e2 + .5, _Beats.w);
@@ -126,8 +128,8 @@ Shader "Elapsong/Ring"
                 core *= face; glow *= face; seat *= face;
 
                 // Engraved numeral on the spoke half way round.
-                float2 qn = AtBeat(p, floor(_Beats.x * .5) + (_Beats.x == 5 ? 1 : 0)); // upright as it passes the needle
-                float nh = min(half1 * .50, _Radii.z * .95);
+                float2 qn = AtBeat(p, max(_Plate.x, 0)); // upright as it passes the needle
+                float nh = max(_Plate.z, 1e-4);
                 float2 nuv = qn / nh * .5 + .5;
                 float ink = 0, lip = 0;
                 float2 dx = ddx(qn) / nh * .5 * float2(1, .125), dy = ddy(qn) / nh * .5 * float2(1, .125);
@@ -138,7 +140,7 @@ Shader "Elapsong/Ring"
                     ink = SAMPLE_TEXTURE2D_GRAD(_Numerals, sampler_Numerals, cell, dx, dy).r;
                     lip = SAMPLE_TEXTURE2D_GRAD(_Numerals, sampler_Numerals, cell + float2(0, .055 / 8), dx, dy).r;
                 }
-                ink *= step(0, _Radii.w) * face * (_Beats.x < 4 && _Beats.w > .5 ? 0 : 1); lip *= step(0, _Radii.w); lip *= _Beats.x < 4 && _Beats.w > .5 ? 0 : 1; lip = saturate(lip * face - ink);
+                ink *= step(0, _Plate.x) * face; lip = saturate(lip * step(0, _Plate.x) * face - ink);
                 s.base = lerp(s.base, s.base * .10, ink); s.rough = lerp(s.rough, .6, ink); s.ao *= 1 - ink * .5;
                 s.base *= 1 + lip * .35;
 
@@ -148,6 +150,7 @@ Shader "Elapsong/Ring"
                 // A hairline edge brighter than the display would break into dashes, so its light is limited before antialiasing.
                 float3 col = min(LightSurface(s, shadow), lerp(24, .62, rimCap)) + lamp;
 
+                open *= 1 - seat;
                 if (open > 0)
                 {
                     // The tape pack a little way below, shaded by the edge that stands between it and the key light.
@@ -160,7 +163,7 @@ Shader "Elapsong/Ring"
                     Surf t = (Surf)0;
                     t.ws = i.ws; t.N = t.geomN = s.geomN; t.ao = .35 + .5 * edge;
                     float3 tg = TurnedGrain(_Streaks, sampler_Streaks, p, 1.3);
-                    t.base = float3(.105, .062, .043) * (1 + tg.r * .9 + tg.g * .5); t.metallic = .35; t.rough = .38; t.grain = .5;
+                    t.base = float3(.150, .084, .054) * (1 + tg.r * .9 + tg.g * .5); t.metallic = .35; t.rough = .38; t.grain = .5;
                     t.groove = tg.r; t.across = s.across; t.spread = .5;
                     col = lerp(col, LightSurface(t, shadow * sh) + _LampColor.rgb * glow * .015, open);
                 }

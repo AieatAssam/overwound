@@ -40,10 +40,9 @@ Shader "Elapsong/Glow"
                 float R = .2 + .85 * (1 - exp(-t * 4.2)), thick = .012 + .05 * t;
                 float dr = r - R; float ring = exp(-dr * dr / (thick * thick)) + .05 * exp(-max(-dr, 0) * 7) * step(dr, 0) * exp(-t * 2);
                 ring *= exp(-t * 3.0) * smoothstep(.93, .70, R) * step(r, .93) * .60;
-                // Rays for the rarest events.
+                // The rarest events spill past the bezel, over the panel around it.
                 float an = atan2(p.y, p.x), rays = 0;
-                for (int n = 0; n < 14; n++) { float d = abs(fmod(an - Hash(n) * TWO_PI + 3 * PI, TWO_PI) - PI); float th = .006 / max(r, .3); rays += exp(-d * d / (th * th)) * Hash(n + 31); }
-                rays *= smoothstep(.95, 1.02, r) * exp(-(r - 1) * 3.2) * exp(-t * 3.5) * _State.z;
+                rays = smoothstep(.93, 1.04, r) * exp(-(r - 1) * 3.4) * (.65 + .35 * sin(an)) * .16 * saturate(t * 9) * exp(-t * 2.6) * _State.z;
                 float2 e = saturate((_State.w - abs(p)) / .25);
                 float3 col = _Color.rgb * (b + ring + rays * 1.3) * k * e.x * e.y;
                 return float4(max(col, 0) * _StudioTilt.z, 0);

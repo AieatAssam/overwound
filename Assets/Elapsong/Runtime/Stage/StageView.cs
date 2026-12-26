@@ -30,7 +30,7 @@ namespace Elapsong
         Transform _deck; Box _fall; Layout _layout; Vector2 _window;
         float _age = 9, _strength, _rays, _needle = 1, _needleV, _press;
         static readonly int Align = Shader.PropertyToID("_StudioAlign"), State = Shader.PropertyToID("_State"), Value = Shader.PropertyToID("_Value"), Emission = Shader.PropertyToID("_Emission");
-        static readonly Color Cyan = new Color(.35f, 2.0f, 2.2f), Coral = new Color(2.3f, .72f, .38f);
+        static readonly Color Cyan = new Color(.35f, 2.0f, 2.2f), Coral = new Color(2.3f, .46f, .22f);
 
         public void Init(Camera cam, StageAssets assets)
         {
@@ -101,9 +101,9 @@ namespace Elapsong
 
             const float plate = 7, over = 30; // plates run past the edges of the glass
             Box h = l.Hud; float left = h.X, right = h.Right;
-            if (left < 80 && !(l.ConsoleIsPanel && leftHanded)) left = -over; if (window.x - right < 80 && !(l.ConsoleIsPanel && !leftHanded)) right = window.x + over;
+            if (left < 80 && !(l.ConsoleIsPanel && leftHanded)) left = -over; if (window.x - right < 40 && !(l.ConsoleIsPanel && !leftHanded)) right = window.x + over;
             PlatePart(_hud, new Box(left, -over, right - left, h.Bottom + over), 5, plate, 1.6f);
-            Box c = l.Console; float cl = c.X < 80 ? -over : c.X, cr = window.x - c.Right < 80 ? window.x + over : c.Right, ct = l.ConsoleIsPanel ? -over : c.Y;
+            Box c = l.Console; float cl = c.X < 80 ? -over : c.X, cr = window.x - c.Right < 40 ? window.x + over : c.Right, ct = l.ConsoleIsPanel ? -over : c.Y;
             PlatePart(_console, new Box(cl, ct, cr - cl, window.y + over * 2), 5, plate + 3, 1.8f);
             // A drawer opened over the dial rides in front of it, shrunk just enough to stay on the interface grid.
             float lift = l.ConsoleIsPanel || l.Dial.W <= 0 ? 0 : .8f * Mathf.SmoothStep(0, 1, (l.Dial.Bottom + 60 - c.Y) / 50), shrink = 1 - lift / StageRig.Distance;

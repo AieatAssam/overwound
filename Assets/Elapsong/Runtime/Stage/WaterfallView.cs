@@ -11,7 +11,7 @@ namespace Elapsong
         readonly float[] _level = new float[16], _bright = new float[16]; float _align, _clock; int _head;
         static readonly int Scroll = Shader.PropertyToID("_Scroll"), Rect = Shader.PropertyToID("_Rect");
         // Where each voice sits across the window, low to high, and how wide and long it rings.
-        static readonly float[] Place = { .56f, .10f, .70f, .90f, .44f, .27f, .80f, .18f }, Width = { .030f, .050f, .022f, .060f, .024f, .040f, .020f, .045f }, Ring = { 7f, 5f, 11f, 13f, 3.6f, 4.5f, 2.6f, 4f };
+        static readonly float[] Place = { .56f, .10f, .70f, .84f, .44f, .27f, .78f, .18f }, Width = { .030f, .050f, .022f, .046f, .024f, .040f, .020f, .045f }, Ring = { 7f, 5f, 11f, 13f, 3.6f, 4.5f, 2.6f, 4f };
 
         public Material Material => _mat;
 

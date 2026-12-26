@@ -20,5 +20,5 @@ for i in range(21):
     if major:
         t = Image.new('L', (200 * K, 90 * K), 0); ImageDraw.Draw(t).text((100 * K, 45 * K), str(i * 5), font=fb(50), fill=255, anchor='mm')
         t = t.rotate(-a, resample=Image.BICUBIC, expand=True); x, y = pt(a, R + 72 * K); im.paste(c, (int(x - t.width / 2), int(y - t.height / 2)), t)
-d.text((W / 2, H * .575), 'TAPE HEALTH', font=fb(47), fill=ink, anchor='mm')
+d.text((W / 2, H * .565), 'TAPE', font=fb(84), fill=ink, anchor='mm')
 im.resize((1024, 576), Image.LANCZOS).save(root + '/Assets/Elapsong/Textures/meter_face.png')

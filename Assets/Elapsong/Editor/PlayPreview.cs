@@ -82,7 +82,7 @@ namespace Elapsong.EditorTools
                     case "workshop": app.Interface.OpenWorkshop(); break;
                     case "away": app.Interface.OpenAway(new AwayReport { Seconds = 40000, Counted = 28800, Earned = 48230000, HealthBefore = .92, HealthAfter = .41 }); break;
                     case "detent": app.SetDetent((Detent)int.Parse(p[1])); break;
-                    case "buy": app.Session.BuyLevels(int.Parse(p[1]), 1); break;
+                    case "buy": app.Session.S.Pulses += 1e7; app.Session.BuyLevels(int.Parse(p[1]), 1); break;
                     case "bounce": app.Session.Prestige(0); break;
                     case "tap": app.TapForPreview(); break;
                     case "close": app.Interface.CloseSheet(); break;

@@ -8,8 +8,13 @@ rng = np.random.default_rng(4)
 def save(a, name): Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(out + name)
 
 def wood():
-    im = Image.open(src + 'walnut_a.png').convert('RGB').resize((1024, 1536), Image.LANCZOS)
-    a = np.asarray(im, np.float32) / 255
+    # Two veneers side by side, 2048 wide, so no window is broad enough to show where the texture mirrors.
+    load = lambda f, w: np.asarray(Image.open(src + f).convert('RGB').resize((w, 1536), Image.LANCZOS), np.float32) / 255
+    left, right = load('walnut_a.png', 1024), load('walnut_b.png', 1536)[:, :1184]
+    even = lambda q: q / nd.gaussian_filter(q, (200, 200, 0), mode='reflect') * left.mean((0, 1)); left, right = even(left), even(right)
+    right = (right - right.mean((0, 1))) * (left.std() / right.std()) + left.mean((0, 1))
+    t = np.clip(np.linspace(-.4, 1.4, 160) + rng.normal(0, .12, 160), 0, 1)[None, :, None].astype(np.float32) # the join runs with the grain
+    a = np.concatenate([left[:, :-160], left[:, -160:] * (1 - t) + right[:, :160] * t, right[:, 160:]], 1)
     lum = a @ np.array([.3, .59, .11], np.float32)
     # Even out large-scale lighting so the game's own light does the shading.
     low = nd.gaussian_filter(lum, 260, mode='reflect')
@@ -53,4 +58,4 @@ def digits():
             d.text((w / 2 - (bb[0] + bb[2]) / 2, i * ch + ch / 2 - (capbb[1] + capbb[3]) / 2), c, font=f, fill=255)
         im.save(out + name + '.png')
 
-for f in (wood, streaks, tape, digits): f()
+for f in ([globals()[n] for n in sys.argv[2:]] or (wood, streaks, tape, digits)): f()

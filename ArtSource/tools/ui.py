@@ -44,6 +44,7 @@ def key(name, w, h, r, top, bot, edge, pressed=False, glow=None, rim=.5):
     body = body * (1 - .42 * inner * np.clip(-facing, 0, 1))[..., None]
     hi = inner ** 2 * np.clip(facing, 0, 1) * (rim * (.35 if pressed else 1))
     body = body + (c('fff4da') - body) * hi[..., None]
+    yy, xx = np.mgrid[0:H * K, 0:W * K]; al = al * np.clip(np.minimum(np.minimum(xx, W * K - 1 - xx), np.minimum(yy, H * K - 1 - yy)) / (1.4 * K), 0, 1) # nothing may touch the border, or it wraps to the far side
     rgb, al = over(rgb, al, np.ones_like(rgb) * c(edge), cov(d - .55)); rgb, al = over(rgb, al, body, cov(d)); save(name, rgb, al)
 
 well('well', 40, 40, 8, '1d1a17'); well('well_soft', 40, 40, 8, '29251f', .6); well('groove', 24, 24, 12, '0d0b0a'); well('slot', 16, 10, 5, '0d0b0a')
@@ -56,7 +57,15 @@ key('knob', 26, 26, 13, 'f4e2bd', 'a98c5b', '1a120a', rim=1.0); key('lens', 14, 
 key('lens_off', 14, 14, 7, '4a2f18', '2a1a0e', '0f0906', rim=.4)
 key('badge', 36, 36, 18, 'e9d6ae', 'a88c5c', '1a130b', rim=1.0); key('badge_off', 36, 36, 18, '5b5347', '3a342c', '100d0a', rim=.4)
 key('sheet', 72, 72, 16, '3a3530', '221f1c', '080706', rim=.35)
-key('ticket', 48, 40, 7, '2a1a0d', '1a100a', 'e8912f', glow='ff8a1c', rim=0.0)
+key('key_coral', 40, 40, 7, 'ffbda2', 'e8694a', '3a0f08', glow='ff5a36', rim=.9); key('key_coral_down', 40, 40, 7, 'e87c5c', 'ffb094', '3a0f08', True, glow='ff5a36')
+def window(name, w, h, r):
+    """A small backlit window in a dark frame, like the tempo readout."""
+    key(name, w, h, r, '3a3632', '262320', '0c0a08', rim=.55); im = np.asarray(Image.open(out + name + '.png')).astype(float) / 255
+    d, x, y = sdf(w + 8, h + 8, r - 2.6, 6.6); vy = y / (h / 2); fill = np.ones(d.shape + (3,)) * c('170d07') + np.exp(-(vy ** 2) * 1.6)[..., None] * c('2a1608') * .55
+    fill = fill * (1 - .7 * np.exp(np.minimum(d, 0) / 2.2) * np.clip(.6 - vy * .6, 0, 1))[..., None]
+    lip = cov(np.abs(d - .5) - .4) * np.clip(.1 + .6 * vy, 0, 1) * .35
+    rgb, al = over(im[..., :3], im[..., 3], np.ones_like(fill) * c('e8d9bd'), lip); rgb, al = over(rgb, al, fill, cov(d)); save(name, rgb, al)
+window('ticket', 48, 40, 7)
 
 def icon(name, draw, n=28):
     s = n * K * SS; im = Image.new('L', (s, s), 0); d = ImageDraw.Draw(im); draw(d, s / n); im = im.resize((n * K, n * K), Image.LANCZOS)

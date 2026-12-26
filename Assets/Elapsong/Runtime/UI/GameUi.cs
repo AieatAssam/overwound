@@ -28,7 +28,7 @@ namespace Elapsong
             _hud = Ui.Box(root, "fill"); _pulses = Ui.Text(_hud, "PULSES", "print tiny abs"); _rate = Ui.Text(_hud, "", "print small abs"); _bpm = Ui.Text(_hud, "BPM", "print tiny abs right"); _tape = Ui.Text(_hud, "", "print small abs right");
             _shelf = Ui.Box(root, "fill");
             _badge = Ui.Box(_shelf, "abs ticket"); _badge.style.alignItems = Align.Center; _badge.style.justifyContent = Justify.Center;
-            _badgeTop = Ui.Text(_badge, "", "lit center"); _badgeTop.style.marginTop = -4; _badgeTop.style.marginBottom = -5; _badgeSub = Ui.Text(_badge, "", "small center");
+            _badgeTop = Ui.Text(_badge, "", "lit center"); _badgeTop.style.marginTop = -5; _badgeTop.style.marginBottom = -2; _badgeTop.style.fontSize = 16; _badgeSub = Ui.Text(_badge, "", "small center"); _badgeSub.style.fontSize = 12;
             _crate = IconKey(_shelf, "crate", "Workshop and crate", OpenWorkshop); _gear = IconKey(_shelf, "gear", "Settings", OpenSettings);
 
             _console = Ui.Box(root, "abs"); _console.pickingMode = PickingMode.Position;
@@ -39,7 +39,7 @@ namespace Elapsong
             for (int i = 0; i < 3; i++) { int t = i; var b = new Button(() => Select(t)) { text = "" }; b.RemoveFromClassList("unity-button"); b.Add(_tabs, "tab"); Ui.Text(b, names[i]); _tabKeys[i] = b; }
             _amount = new Key(_bar, "×1", () => { _buy = (_buy + 1) % 3; _amount.Main.Set(_buy == 0 ? "×1" : _buy == 1 ? "×10" : "MAX"); Refresh(); }) { tooltip = "Levels per purchase" }; _amount.style.width = 52; _amount.style.height = 52; _amount.style.paddingLeft = _amount.style.paddingRight = 2; _amount.Main.style.fontSize = 15;
             _list = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic }; _list.Add(_console, "abs");
-            _fade = Ui.Box(_console, "abs"); _fade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _ledge = Ui.Box(_fade, "abs"); _ledge.style.backgroundColor = new Color(1, .92f, .8f, .13f);
+            _fade = Ui.Box(_console, "abs"); _fade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _ledge = Ui.Box(_fade, "abs"); _ledge.style.backgroundColor = new Color(1, .90f, .76f, .22f); _ledge.style.borderTopWidth = 1; _ledge.style.borderTopColor = Color.black;
             _shade = Ui.Box(_console, "abs"); _shade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _shade.style.unityBackgroundImageTintColor = new Color(0, 0, 0, .75f);
             Drag(_grab); Drag(_bar);
 
@@ -68,17 +68,17 @@ namespace Elapsong
         public void Arrange(in Layout l, Vector2 window, Box counter, Box bpm, Box meter, Vector2 keyShift, float lift)
         {
             bool shape = l.Class != _l.Class || l.Columns != _l.Columns; _l = l; if (shape) _dirty = true;
-            float tight = l.Hud.H < 60 ? -2 : 3;
+            float tight = l.Hud.H < 60 ? 0 : 3;
             _pulses.At(counter.Right + 10, counter.Y, 70, counter.H); _bpm.At(bpm.X - 60, bpm.Y, 50, bpm.H);
             _pulses.Show(bpm.X - counter.Right > 118);
             _rate.At(counter.X + 6, counter.Bottom + tight, 200, 18); _tape.At(bpm.Right - 176, bpm.Bottom + tight, 170, 18);
 
             Box sh = l.Shelf; _shelf.Show((sh.W > 0 || l.ConsoleIsPanel) && (l.ConsoleIsPanel || l.Console.Y >= sh.Bottom - 6));
-            float k = 48, right = sh.W > 0 ? sh.Right : l.Hud.Right - 12, y = sh.W > 0 ? sh.Bottom - k - 3 : l.Hud.Bottom + 8;
+            float k = 48, right = sh.W > 0 ? sh.Right : l.Hud.Right - 12, y = sh.W > 0 ? sh.Bottom - k - 2 : l.Hud.Bottom + 8;
             _gear.At(right - k + 4, y, k, k); _crate.At(right - k * 2 + 2, y, k, k);
             float bw = Mathf.Min(220, sh.W - 200); float mid = sh.X + sh.W / 2;
             if (sh.W > 0 && l.Class == LayoutClass.Compact) { float a = meter.Right + 6, b = right - k * 2 - 2; mid = (a + b) / 2; bw = b - a; if (!_s.S.Has(UnlockFlag.Meter)) { mid = window.x / 2; bw = 206; } }
-            _narrow = bw < 150; _badge.At(mid - bw / 2, sh.Bottom - 41, bw, 41);
+            _narrow = bw < 150; _badge.At(mid - bw / 2, sh.Bottom - 50, bw, 48); // meter, window and keys share one bottom edge
 
             Box c = l.Console; _console.At(c.X, c.Y, c.W, window.y - c.Y);
             float m = 14, top = l.ConsoleIsPanel ? 14 : 20; bool tapHere = l.Tap.Cy > c.Y && l.Tap.Cx > c.X && l.Tap.Cx < c.Right && l.Tap.Y < c.Y + 40;
@@ -87,8 +87,8 @@ namespace Elapsong
             float ly = top + (tapHere ? Mathf.Max(52, l.Tap.H) : 52) + (tapHere ? 16 : 10); float foot = l.ConsoleIsPanel && l.Tap.Cx > c.X && l.Tap.Cx < c.Right && !tapHere ? c.Bottom - l.Tap.Y + 8 : 0;
             _list.At(m, ly, c.W - m * 2, Mathf.Max(0, (l.ConsoleIsPanel ? c.H - foot : window.y - c.Y) - ly)); _list.contentContainer.style.paddingBottom = Mathf.Max(8, window.y - c.Bottom + 8);
             // where the TAP key sits below the list, the cards slide in under the plate that carries it
-            bool under = foot > 0; float end = ly + _list.style.height.value.value; _fade.At(under ? 0 : m - 2, end - 28, under ? window.x - c.X : c.W - m * 2 + 4, 28);
-            _fade.style.unityBackgroundImageTintColor = under ? new Color(0, 0, 0, .7f) : new Color(.075f, .064f, .054f); _ledge.At(0, 27, window.x - c.X, 1); _ledge.Show(under); _shade.At(0, -26, c.W, 26); _shade.style.opacity = lift;
+            bool under = foot > 0; float end = ly + _list.style.height.value.value; float span = under && window.x - c.Right < 40 ? window.x - c.X : c.W; _fade.At(0, end - 28, span, 28);
+            _fade.style.unityBackgroundImageTintColor = under ? new Color(0, 0, 0, .85f) : new Color(.075f, .064f, .054f); _ledge.At(0, 26, span, 2); _ledge.Show(under); _shade.At(0, -26, c.W, 26); _shade.style.opacity = lift;
             _tap.At(l.Tap.X, l.Tap.Y, l.Tap.W, l.Tap.H); _tapLabel.style.translate = new Translate(keyShift.x, keyShift.y); _tapLabel.style.fontSize = l.Tap.W * .235f;
             if (_sheet != null) PlaceSheet(window, l);
             foreach (Button t in _tabKeys) t.style.maxWidth = l.ConsoleIsPanel ? StyleKeyword.None : StyleKeyword.Null;
@@ -188,7 +188,7 @@ namespace Elapsong
         {
             TierSpec p = _s.B.tiers[t]; Economy e = _s.Eco; _cards = _l.Columns > 1 ? _cards : 0;
             VisualElement c = Card(); c.style.flexDirection = FlexDirection.Column; c.style.alignItems = Align.Stretch;
-            VisualElement h = Ui.Box(c, "row"); Ui.Text(h, p.name, "grow"); Label gain = Ui.Text(h, "", "lit right"); Label sub = Ui.Text(c, TierText[t], "small wrap"); sub.style.marginTop = 2; sub.style.marginBottom = 7;
+            VisualElement h = Ui.Box(c, "row"); Ui.Text(h, p.name, "grow"); Label gain = Ui.Text(h, "", "coral right"); Label sub = Ui.Text(c, TierText[t], "small wrap"); sub.style.marginTop = 2; sub.style.marginBottom = 7;
             var slide = new SlideKey(c, () => { if (_s.Prestige(t)) Refresh(); });
             _live.Add(() =>
             {

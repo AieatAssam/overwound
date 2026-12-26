@@ -17,7 +17,7 @@ Shader "Elapsong/Waterfall"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Cull Off ZWrite On ZTest LEqual
+            Cull Off ZWrite On ZTest LEqual Blend One OneMinusSrcAlpha // dark between the lines hides what is behind a crest, and melts into the glass at the edges
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -41,10 +41,11 @@ Shader "Elapsong/Waterfall"
                 float2 s = Sample(u, k);
                 float fade = smoothstep(0, .05, v) * smoothstep(0, .34, 1 - v) * smoothstep(0, .06, u) * smoothstep(0, .06, 1 - u);
                 float h = s.x * fade * _Style.y * (1 - v * .35);
+                float top = lerp(.60, .34, saturate(v * 2)), rise = top * (1 - exp(-h / top)); // a crest leans towards the ceiling of the window and never reaches it
                 float aspect = _Rect.z / _Rect.w;
                 // A small camera of its own looks down on the sheet.
                 float width = max(aspect * 3.3, 3.6), depth = 3.6;
-                float3 P = float3((u - .5) * width, h * 2.6, (v - .5) * depth);
+                float3 P = float3((u - .5) * width, rise * 2.6, (v - .5) * depth);
                 float ys, yc; sincos(_Style.z * min(1, 3 / aspect) + _StudioTilt.x * .10, ys, yc);
                 P = float3(P.x * yc - P.z * ys, P.y, P.x * ys + P.z * yc);
                 float ps, pc; sincos(.52 + _StudioTilt.y * .05, ps, pc);
@@ -52,7 +53,7 @@ Shader "Elapsong/Waterfall"
                 float w = (C.z + 5.6) / 5.6;
                 float2 scr = float2(C.x / w / aspect, C.y / w * 1.12 - .30);
                 o.local = scr;
-                float3 ws = float3(_Rect.xy + scr * _Rect.zw, -.036 + saturate((C.z + 4) / 9) * .030);
+                float3 ws = float3(_Rect.xy + scr * _Rect.zw, -.036 + saturate((C.z + 7) / 12) * .030);
                 o.cs = TransformWorldToHClip(ws);
                 o.g = float2(u * (_Scroll.w - 1), k);
                 o.hav = float3(h, s.y, v);
@@ -79,9 +80,9 @@ Shader "Elapsong/Waterfall"
                 float far = pow(saturate(1 - v), 1.15), near = smoothstep(0, .06, v);
                 float3 col = ink * (rows * (.38 + loud * .9) + cols * (.16 + loud * .4)) * far;
                 col += ink * loud * loud * .10 * far * _Style.w;   // a breath of light inside the peaks
-                col += float3(.0035, .0026, .0022);
                 col *= near * smoothstep(0, .10, min(e.x, e.y));
-                return float4(col * _StudioTilt.z, 1);
+                float solid = near * smoothstep(0, .10, min(e.x, e.y)) * saturate((1 - v) * 5);
+                return float4(col * _StudioTilt.z, solid);
             }
             ENDHLSL
         }

@@ -16,7 +16,7 @@ Shader "Elapsong/Machined"
         [Toggle(_WOOD)] _Wood ("Wood", Float) = 0
         [NoScaleOffset] _WoodAlbedo ("Wood albedo", 2D) = "white" {}
         [NoScaleOffset] _WoodDetail ("Wood detail", 2D) = "gray" {}
-        _WoodST ("Wood scale and offset", Vector) = (0.12,0.08,0.5,0.5)
+        _WoodST ("Wood scale and offset", Vector) = (0.06,0.08,0.25,0.5)
         [HDR] _Emission ("Emission", Color) = (0,0,0,0)
         _Lift ("Brightness", Float) = 1
         _Anchor ("Reflections fixed to the dial", Float) = 0
@@ -94,6 +94,8 @@ Shader "Elapsong/Machined"
                 }
                 s.emission = _Emission.rgb * lerp(1, i.col.g, _Emission.a);
                 float3 col = LightSurface(s, KeyShadow(i.ws, s.geomN, i.cs.xy)) * _Lift * _StudioTilt.z;
+                // An edge that turns within a pixel or two would sparkle along its length, so its light is limited before antialiasing.
+                col = min(col, lerp(24, .60, saturate(length(fwidth(s.geomN)) * 2.5 - .25)));
                 return float4(Dithered(col, i.cs.xy), 1);
             }
             ENDHLSL

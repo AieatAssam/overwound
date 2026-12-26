@@ -51,7 +51,7 @@ Softbox StripBox()
     b.c = float3(_StudioCentre.xy, 0) + (b.c - float3(_StudioCentre.xy, 0)) * StudioScale();
     b.n = normalize(b.c - float3(_StudioCentre.xy, 0));
     b.u = normalize(cross(float3(0, 1, 0), b.n)); b.v = cross(b.n, b.u);
-    b.half2 = float2(0.55, 4.2) * StudioScale(); b.col = float3(0.72, 0.82, 1.0) * 3.4; b.edge = 0.2;
+    b.half2 = float2(0.55, 4.2) * StudioScale(); b.col = float3(1.0, 0.93, 0.86) * 2.1; b.edge = 0.2;
     return b;
 }
 
