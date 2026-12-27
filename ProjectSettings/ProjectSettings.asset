@@ -170,7 +170,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    iPhone: com.aieat.elapsong
+    iPhone: com.aieat.overwound
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -717,14 +717,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: spool-game
+  metroPackageName: Overwound
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: spool-game
+  metroApplicationDescription: Overwound
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

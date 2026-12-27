@@ -1,0 +1,1 @@
+{ "name": "Overwound.Core", "rootNamespace": "Overwound.Core", "references": [], "noEngineReferences": true, "overrideReferences": true, "precompiledReferences": ["Newtonsoft.Json.dll"], "autoReferenced": true }

@@ -2,7 +2,7 @@
 import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
-root = sys.argv[1]; src = root + '/ArtSource/textures/'; out = root + '/Assets/Elapsong/Textures/'
+root = sys.argv[1]; src = root + '/ArtSource/textures/'; out = root + '/Assets/Overwound/Textures/'
 rng = np.random.default_rng(4)
 
 def save(a, name): Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(out + name)
@@ -50,7 +50,7 @@ def tape():
 
 def digits():
     """Drum strip: 0-9 and 0 again, then a second strip of suffix characters."""
-    f = ImageFont.truetype(root + '/Assets/Elapsong/Fonts/BarlowSemiCondensed_500Medium.ttf', 150)
+    f = ImageFont.truetype(root + '/Assets/Overwound/Fonts/BarlowSemiCondensed_500Medium.ttf', 150)
     for name, chars in (('drum_digits', '0123456789'), ('drum_suffix', ' KMBTabcdefghijk')):
         ch = 160; w = 128; im = Image.new('L', (w, ch * len(chars)), 0); d = ImageDraw.Draw(im)
         for i, c in enumerate(chars):

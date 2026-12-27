@@ -2,7 +2,7 @@
 import sys, os, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-root = sys.argv[1]; out = root + '/Assets/Elapsong/Resources/UI/'; os.makedirs(out, exist_ok=True)
+root = sys.argv[1]; out = root + '/Assets/Overwound/Resources/UI/'; os.makedirs(out, exist_ok=True)
 K = 3; SS = 4
 rng = np.random.default_rng(4)
 

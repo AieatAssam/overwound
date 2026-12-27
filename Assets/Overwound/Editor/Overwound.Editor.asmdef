@@ -1,0 +1,1 @@
+{ "name": "Overwound.Editor", "rootNamespace": "Overwound.EditorTools", "references": ["Overwound.Core", "Overwound.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"], "includePlatforms": ["Editor"], "autoReferenced": true }

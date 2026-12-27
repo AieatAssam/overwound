@@ -1,7 +1,7 @@
 # Small pictures for the workshop: faceplates, kits and scope themes. Usage: swatches.py <project root>
 import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-R=sys.argv[1]+'/Assets/Elapsong/'; W,H=192,90; k=4
+R=sys.argv[1]+'/Assets/Overwound/'; W,H=192,90; k=4
 out=lambda im,n: im.convert('RGB').resize((W,H),Image.LANCZOS).save(R+'Resources/UI/swatch_'+n+'.png')
 y,x=np.mgrid[0:H*k,0:W*k]/(H*k); light=(1.15-.55*(x*.35+y*.6))[...,None]
 def plate(rgb,grain=0,seed=1):

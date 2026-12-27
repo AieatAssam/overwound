@@ -1,0 +1,1 @@
+{ "name": "Overwound.Runtime", "rootNamespace": "Overwound", "references": ["Overwound.Core", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"], "autoReferenced": true }

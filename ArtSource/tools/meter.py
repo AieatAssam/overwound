@@ -2,7 +2,7 @@
 import sys, math
 from PIL import Image, ImageDraw, ImageFont
 root = sys.argv[1]; K = 2; W, H = 1024 * K, 576 * K
-fb = lambda s: ImageFont.truetype(root + '/Assets/Elapsong/Fonts/BarlowSemiCondensed_600SemiBold.ttf', int(s * K))
+fb = lambda s: ImageFont.truetype(root + '/Assets/Overwound/Fonts/BarlowSemiCondensed_600SemiBold.ttf', int(s * K))
 im = Image.new('RGB', (W, H), (255, 255, 255)); d = ImageDraw.Draw(im)
 ink = (38, 26, 20); red = (176, 34, 22)
 px, py = W * .5, H * 1.16; R = H * .86; A = 47
@@ -21,4 +21,4 @@ for i in range(21):
         t = Image.new('L', (200 * K, 90 * K), 0); ImageDraw.Draw(t).text((100 * K, 45 * K), str(i * 5), font=fb(50), fill=255, anchor='mm')
         t = t.rotate(-a, resample=Image.BICUBIC, expand=True); x, y = pt(a, R + 72 * K); im.paste(c, (int(x - t.width / 2), int(y - t.height / 2)), t)
 d.text((W / 2, H * .565), 'TAPE', font=fb(84), fill=ink, anchor='mm')
-im.resize((1024, 576), Image.LANCZOS).save(root + '/Assets/Elapsong/Textures/meter_face.png')
+im.resize((1024, 576), Image.LANCZOS).save(root + '/Assets/Overwound/Textures/meter_face.png')

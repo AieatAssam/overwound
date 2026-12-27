@@ -6,6 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Elapsong/Scenes/Main.unity
+    path: Assets/Overwound/Scenes/Main.unity
     guid: d6acbcdda65d1477194acb9432bb7007
   m_configObjects: {}
