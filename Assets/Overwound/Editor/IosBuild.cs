@@ -13,7 +13,10 @@ namespace Overwound.EditorTools
         [MenuItem("Overwound/Export Xcode Project (Device)")]
         public static void Device() => Export(iOSSdkVersion.DeviceSDK, "Builds/ios-device");
 
-        static void Export(iOSSdkVersion sdk, string path)
+        // Keep the development export and its signing settings separate.
+        public static void Store() => Export(iOSSdkVersion.DeviceSDK, "Builds/store/ios", BuildOptions.None);
+
+        static void Export(iOSSdkVersion sdk, string path, BuildOptions options = BuildOptions.Development)
         {
             var previous = PlayerSettings.iOS.sdkVersion;
             try
@@ -26,7 +29,7 @@ namespace Overwound.EditorTools
                     scenes = new[] { ProjectSetup.ScenePath },
                     locationPathName = path,
                     target = BuildTarget.iOS,
-                    options = BuildOptions.Development,
+                    options = options,
                 });
                 Debug.Log($"[Overwound] export {report.summary.result} errors={report.summary.totalErrors}");
                 if (report.summary.result != BuildResult.Succeeded)

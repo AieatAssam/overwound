@@ -23,3 +23,14 @@
 bin/
 obj/
 .vscode/
+
+!Tools/CoreTests/CoreTests.csproj
+*.mobileprovision
+*.p12
+*.p8
+*.pem
+*.key
+*.cer
+*.ipa
+.env
+.env.*

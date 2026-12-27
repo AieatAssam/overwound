@@ -34,6 +34,7 @@ namespace Overwound.EditorTools
             }
             if (!File.Exists(running)) return;
             string[] lines = File.ReadAllLines(running); File.Delete(running);
+            if (lines.Length == 1 && lines[0] == "quit") { EditorApplication.Exit(0); return; }
             string result = "ok";
             if (EditorUtility.scriptCompilationFailed) result = "compile errors";
             else
