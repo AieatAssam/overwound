@@ -7,7 +7,7 @@ fail() { echo "$*" >&2; exit 1; }
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 version=$(awk '/^m_EditorVersion:/{print $2}' ProjectSettings/ProjectVersion.txt)
 unity=${UNITY:-"/Applications/Unity/Hub/Editor/$version/Unity.app/Contents/MacOS/Unity"}
-[[ -x "$unity" ]] || fail "Set UNITY to the Unity $version executable."
+
 out="$PWD/Builds/store"
 project="$out/ios/Unity-iPhone.xcodeproj"
 profile=$2
@@ -31,11 +31,16 @@ if [[ $profile != --project ]]; then
   dest="$profiles/$uuid.mobileprovision"
   [[ "$profile" -ef "$dest" ]] || cp "$profile" "$dest"
 fi
-"$unity" -batchmode -quit -projectPath "$PWD" -buildTarget iOS \
-  -executeMethod Overwound.EditorTools.IosBuild.Store -logFile "$out/unity.log" || {
-  tail -40 "$out/unity.log"; exit 1;
-}
-grep -Fq '[Overwound] export Succeeded errors=0' "$out/unity.log" || fail "Check $out/unity.log"
+if [[ ${USE_EXPORTED_PROJECT:-0} == 1 ]]; then
+  [[ -s "$project/project.pbxproj" ]] || fail "Missing exported Unity project."
+else
+  [[ -x "$unity" ]] || fail "Set UNITY to the Unity $version executable."
+  "$unity" -batchmode -quit -projectPath "$PWD" -buildTarget iOS \
+    -executeMethod Overwound.EditorTools.IosBuild.Store -logFile "$out/unity.log" || {
+    tail -40 "$out/unity.log"; exit 1;
+  }
+  grep -Fq '[Overwound] export Succeeded errors=0' "$out/unity.log" || fail "Check $out/unity.log"
+fi
 info="$out/ios/Info.plist"
 plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$info"
 if [[ -n ${MARKETING_VERSION:-} ]]; then
@@ -45,7 +50,7 @@ echo "Xcode project: $project"
 [[ $profile != --project ]] || exit 0
 
 # Unity's app-specific variable keeps the profile off UnityFramework.
-grep -q '$(PROVISIONING_PROFILE_SPECIFIER_APP)' "$project/project.pbxproj" || fail "Check Unity signing variables."
+grep -Fq "\$(PROVISIONING_PROFILE_SPECIFIER_APP)" "$project/project.pbxproj" || fail "Check Unity signing variables."
 archive="$out/Overwound-$BUILD_NUMBER.xcarchive"
 xcodebuild -quiet -project "$project" -scheme Unity-iPhone -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$out/derived" -archivePath "$archive" \

@@ -1,0 +1,184 @@
+name: Build and publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      unity: ${{ steps.config.outputs.unity }}
+      signing: ${{ steps.config.outputs.signing }}
+      version: ${{ steps.config.outputs.version }}
+      number: ${{ steps.config.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - id: config
+        name: Check release prerequisites and stamp this run
+        env:
+          UNITY_READY: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' && (secrets.UNITY_LICENSE != '' || secrets.UNITY_SERIAL != '') }}
+          SIGNING_READY: ${{ secrets.APPLE_CERTS_P12 != '' && secrets.APPLE_CERTS_PASSWORD != '' && secrets.APPLE_IOS_PROFILE != '' && secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' }}
+        run: |
+          {
+            echo "unity=$UNITY_READY"
+            echo "signing=$SIGNING_READY"
+            echo "version=$(date -u +%Y.%-m.%-d)"
+            echo "number=$((26122701 + GITHUB_RUN_NUMBER))"
+          } >> "$GITHUB_OUTPUT"
+          if [[ "$UNITY_READY" != true ]]; then
+            echo "::warning::Unity credentials missing. Running tests only. See store/README.md."
+          elif [[ "$SIGNING_READY" != true ]]; then
+            echo "::warning::Apple credentials incomplete. Only the unsigned IPA will be released."
+          fi
+      - run: dotnet run --project Tools/CoreTests -- --noresult
+
+  export:
+    needs: checks
+    if: needs.checks.outputs.unity == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Export the non-development Unity player
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          targetPlatform: iOS
+          buildMethod: Overwound.EditorTools.IosBuild.Store
+          versioning: None
+      - name: Preserve Xcode file permissions and symlinks
+        run: |
+          test -s Builds/store/ios/Unity-iPhone.xcodeproj/project.pbxproj
+          tar -cf ios.tar Builds/store/ios
+      - uses: actions/upload-artifact@v7
+        with:
+          name: xcode
+          path: ios.tar
+          compression-level: 1
+          retention-days: 1
+          overwrite: true
+
+  ios:
+    needs: [checks, export]
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      USE_EXPORTED_PROJECT: '1'
+      MARKETING_VERSION: ${{ needs.checks.outputs.version }}
+      BUILD_NUMBER: ${{ needs.checks.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: xcode
+      - run: |
+          tar -xf ios.tar
+          Tools/store_build.sh ios --project
+          Tools/unsigned_ipa.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned
+          path: Builds/store/Overwound-ios-unsigned.ipa
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: [checks, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned
+      - name: Publish the unsigned IPA at the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.checks.outputs.version }}.${{ github.run_number }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Overwound-ios-unsigned.ipa --clobber
+          else
+            gh release create "$TAG" Overwound-ios-unsigned.ipa --target "$GITHUB_SHA" \
+              --title "Overwound $TAG" --generate-notes \
+              --notes "Unsigned iOS build. Sign the IPA before installing on iPhone or iPad."
+          fi
+
+  testflight:
+    needs: [checks, export]
+    if: needs.checks.outputs.signing == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      USE_EXPORTED_PROJECT: '1'
+      MARKETING_VERSION: ${{ needs.checks.outputs.version }}
+      BUILD_NUMBER: ${{ needs.checks.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: xcode
+      - run: tar -xf ios.tar
+      - name: Unlock signing certificates
+        env:
+          CERTS: ${{ secrets.APPLE_CERTS_P12 }}
+          CERTS_PASSWORD: ${{ secrets.APPLE_CERTS_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.APPLE_IOS_PROFILE }}
+        run: |
+          umask 077
+          echo "${CERTS}" | base64 -d > "${RUNNER_TEMP}/certs.p12"
+          echo "${IOS_PROFILE}" | base64 -d > "${RUNNER_TEMP}/ios.mobileprovision"
+          keychain="${RUNNER_TEMP}/signing.keychain-db"
+          pass=$(uuidgen)
+          security create-keychain -p "${pass}" "${keychain}"
+          security set-keychain-settings -lut 7200 "${keychain}"
+          security unlock-keychain -p "${pass}" "${keychain}"
+          security import "${RUNNER_TEMP}/certs.p12" -P "${CERTS_PASSWORD}" -k "${keychain}" -T /usr/bin/codesign > /dev/null
+          rm "${RUNNER_TEMP}/certs.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "${pass}" "${keychain}" > /dev/null
+          security list-keychains -d user -s "${keychain}" login.keychain-db
+          security find-identity -v "${keychain}" | tail -1
+      - name: Build signed iOS app
+        run: Tools/store_build.sh ios "${RUNNER_TEMP}/ios.mobileprovision"
+      - name: Upload to TestFlight
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          umask 077
+          set -o pipefail
+          export API_PRIVATE_KEYS_DIR="${RUNNER_TEMP}/keys"
+          mkdir -p "${API_PRIVATE_KEYS_DIR}"
+          printf '%s\n' "${KEY}" > "${API_PRIVATE_KEYS_DIR}/AuthKey_${KEY_ID}.p8"
+          xcrun altool --upload-package "Builds/store/Overwound-$BUILD_NUMBER.ipa" \
+            --api-key "$KEY_ID" --api-issuer "$ISSUER" 2>&1 | tee upload.log
+          # Some altool versions report an error with a zero exit code.
+          if grep -q ERROR upload.log; then exit 1; fi
+      - name: Remove signing files
+        if: always()
+        run: |
+          security delete-keychain "${RUNNER_TEMP}/signing.keychain-db" || true
+          rm -rf "${RUNNER_TEMP}"/{certs.p12,keys,ios.mobileprovision}

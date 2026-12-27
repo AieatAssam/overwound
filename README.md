@@ -49,6 +49,10 @@ The Reel panel previews the trade before you slide to confirm. Higher tiers spen
 
 [Browse all 12 full-resolution screenshots](store/app-store/screenshots)
 
+## Releases
+
+[Download the latest unsigned iOS build](https://github.com/AieatAssam/overwound/releases/latest). Sign the IPA before installing it. The [release workflow](.github/workflows/release.yml) tests each push to main, then uses the [configured credentials](store/README.md#continuous-delivery) to build the IPA and send a separate signed build to TestFlight.
+
 ## Run from source
 
 1. Open this repository root in **Unity 6000.6.12f1**. Install iOS Build Support for device exports.

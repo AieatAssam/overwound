@@ -71,3 +71,35 @@ The capture script runs the real Unity scene with seeded progress in play mode. 
 - Check the first duet, tap timing, muting, headset changes, interruptions, rotation and safe areas. Check that the store build has no development overlay.
 - Confirm the screenshots match the selected build. Open both public URLs while signed out.
 - Resolve validation warnings, complete the review information, choose the release timing and submit from App Store Connect.
+
+## Continuous delivery
+
+[Build and publish](../.github/workflows/release.yml) runs on each push to `main`. To retry with new credentials, choose **Actions → Build and publish → Run workflow → main**. The workflow runs core tests, exports Unity once, then builds the unsigned GitHub release and signed TestFlight upload independently on macOS. Only the release job has repository write permission. TestFlight does not submit the app for review.
+
+Tags use `vYYYY.M.D.N` (UTC date and workflow run number). The first three components form the marketing version. The build number starts above the initial local build 26122701 and increases with each workflow run. Start a new run for a new upload if Apple has already accepted that build number.
+
+### Configure Actions secrets
+
+In the repository's **Settings → Secrets and variables → Actions**, add the following repository secrets. Never put credentials in the workflow file, an issue or a log.
+
+| Secret | Value |
+|---|---|
+| `UNITY_EMAIL`, `UNITY_PASSWORD` | Unity account credentials for the editor build |
+| `UNITY_LICENSE` or `UNITY_SERIAL` | Unity licence file contents or a supported paid subscription serial. See [GameCI activation](https://game.ci/docs/github/activation/). |
+| `APPLE_CERTS_P12` | Base64 of the Apple Distribution certificate and private key exported together as a password-protected .p12 |
+| `APPLE_CERTS_PASSWORD` | Password protecting that export |
+| `APPLE_IOS_PROFILE` | Base64 of the App Store distribution profile for `com.aieat.overwound` |
+| `ASC_KEY_P8` | Complete plain-text App Store Connect API private key, including the header, footer and newlines |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID` | Key ID and issuer ID for an App Store Connect team key with permission to upload this app |
+
+For example, from a trusted Mac with GitHub CLI access, these commands stream the file secrets directly to GitHub:
+
+```sh
+base64 < /path/to/distribution.p12 | gh secret set APPLE_CERTS_P12
+base64 < /path/to/Overwound.mobileprovision | gh secret set APPLE_IOS_PROFILE
+gh secret set ASC_KEY_P8 < /path/to/AuthKey_KEYID.p8
+```
+
+Without Unity activation the workflow runs tests only. Without the six Apple secrets it publishes only the unsigned IPA. The signing job creates a temporary keychain and removes the signing files after the upload. Create the app record before enabling uploads. Check the TestFlight tab for processing errors after an upload succeeds.
+
+To reproduce the unsigned package locally, run the Xcode project export from step 2, then run `Tools/unsigned_ipa.sh`. The output is `Builds/store/Overwound-ios-unsigned.ipa`.
