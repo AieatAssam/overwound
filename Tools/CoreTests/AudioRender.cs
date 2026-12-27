@@ -7,7 +7,7 @@ static class AudioRender
     public static void Run(string dir)
     {
         const int Rate = 48000; Directory.CreateDirectory(dir);
-        int[] primes = { 3, 5, 7, 11, 13, 17, 19, 23 }, e1 = { 1, 4, 4, 3, 8, 12, 0, 0 }, e2 = { 2, 2, 2, 7, 4, 6, 0, 0 };
+        int[] primes = { 3, 5, 7, 11, 13, 17, 19, 23 }, e1 = { 1, 4, 4, 3, 8, 12, 12, 15 }, e2 = { 2, 2, 2, 7, 4, 6, 6, 7 };
 
         float[] Render(double seconds, double bpm, double wear, int rings, bool echoes, DrumKit kit, int only = -1, double hiss = 1)
         {
@@ -39,6 +39,8 @@ static class AudioRender
             foreach (float f in d) w.Write((short)Math.Clamp(f * 32767, -32768, 32767));
         }
         foreach (DrumKit k in Enum.GetValues<DrumKit>()) { for (int v = 0; v < 8; v++) Report($"{k} voice {primes[v]}", Render(v < 5 ? 8 : 9, v < 5 ? 120 : 200, 0, 8, false, k, v, 0)); }
+        Wav("analog-pulse", Render(10, 120, 0, 8, true, DrumKit.Studio, 5, 0));
+        Wav("eight-rings", Render(24, 120, 0, 8, true, DrumKit.Studio));
         foreach (var (n, w) in new[] { ("fresh", 0.0), ("worn", .5), ("ruined", .85) }) { var d = Render(20, 120, w, 6, true, DrumKit.Studio); Report("six rings " + n, d); Wav("six-rings-" + n, d); }
         var first = Render(12, 90, 0, 2, false, DrumKit.Studio); Report("first minute", first); Wav("first-minute", first);
         // Someone tapping along: five in time, one miss, two more, then the chord. Alone, then over the rings.

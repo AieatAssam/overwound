@@ -43,11 +43,11 @@ namespace Overwound.Core
                 case VoiceKind.GlassMarimba:
                     f1 = 660; f2 = 2640; a1 = 0.6f; a2 = 0.22f; t1 = 0.42; t2 = 0.12; break;
                 case VoiceKind.TapeBell:
-                    f1 = 784; f2 = 2163; a1 = 0.42f; a2 = 0.20f; t1 = 0.95; t2 = 0.40; noise = 0.04f; noiseT = 0.003; break;
+                    f1 = 784; f2 = 2163; a1 = 0.53f; a2 = 0.32f; t1 = 0.95; t2 = 0.46; noise = 0.04f; noiseT = 0.003; break;
                 case VoiceKind.LowReed:
-                    f1 = 98; f2 = 196.4; a1 = 0.42f; a2 = 0.30f; t1 = 0.60; t2 = 0.48; drive = 2.6f; lp = 2200; break;
+                    f1 = 98; a1 = 0.38f; t1 = 0.60; drive = 2.1f; lp = 3300; break;
                 default: // AnalogPulse
-                    f1 = 130; f2 = 131.1; a1 = 0.5f; a2 = 0.3f; t1 = 0.34; t2 = 0.34; sweep = 130; sweepT = 0.03; drive = 3.5f; lp = 1700; break;
+                    f1 = 130; a1 = 0.40f; t1 = 0.42; sweep = 195; sweepT = 0.045; drive = 2.6f; lp = 3600; break;
             }
             double attack = 0.0005;
             bool tonal = f1 > 0;
@@ -60,6 +60,15 @@ namespace Overwound.Core
                 case DrumKit.Mellotron: // every note is itself a worn tape loop
                     if (tonal) { f2 = f1 * 1.004; a2 = a1 * 0.7f; t1 = Math.Max(0.22, t1 * 1.35); t2 = t1; sweep = 0; } attack = 0.012; lp = Math.Min(lp, 2600); noise *= 0.7f;
                     if (!tonal) { hp = echo ? 2400 : 1700; lp = 5200; noise *= 2.4f; noiseT = 0.13; attack = 0.006; } break; // a brush as an old tape would keep it: duller, not gone
+            }
+            // Keep the bass voices distinct on small speakers, even in kits that
+            // replace the second oscillator with a near-unison or a low fifth.
+            if (kind == VoiceKind.AnalogPulse || kind == VoiceKind.LowReed)
+            {
+                bool reed = kind == VoiceKind.LowReed;
+                f2 = (reed ? 490 : 391) * (kit == DrumKit.Mellotron ? 1.004 : 1);
+                a2 = reed ? .68f : .62f;
+                t2 = reed ? .54 : .32;
             }
             double ny = 0.45 * fs;
             _p1 = 0; _p2 = 0;

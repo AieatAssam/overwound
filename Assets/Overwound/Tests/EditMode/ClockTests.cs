@@ -126,6 +126,39 @@ namespace Overwound.Tests
     public class SynthOutputTests
     {
         [Test]
+        public void LaterRingsHaveIncreasingSmallSpeakerPresence([Values] DrumKit kit)
+        {
+            const int rate = 48000, window = rate / 20;
+            var balance = Balance.Default();
+            double previous = -18;
+            for (int i = 4; i < 8; i++)
+            {
+                int prime = balance.rings[i].prime;
+                var synth = new PolyrhythmSynth(rate, 120, prime - 1);
+                synth.Send(SynthCommand.Kit(kit));
+                synth.Send(SynthCommand.Mix(0, 0));
+                synth.Send(SynthCommand.SetRing(i, prime, true, 0, 0));
+                var mono = new float[rate];
+                synth.Render(mono, 1, 0, rate);
+                // Same two 200 Hz high-pass stages and strongest 50 ms as AudioRender.
+                double k = Math.Exp(-2 * Math.PI * 200 / rate);
+                double x1 = 0, y1 = 0, z1 = 0, y2 = 0, sum = 0, best = 0;
+                var energy = new double[window];
+                for (int n = 0; n < mono.Length; n++)
+                {
+                    y1 = k * (y1 + mono[n] - x1); x1 = mono[n];
+                    y2 = k * (y2 + y1 - z1); z1 = y1;
+                    sum += y2 * y2 - energy[n % window];
+                    energy[n % window] = y2 * y2;
+                    best = Math.Max(best, sum);
+                }
+                double db = 10 * Math.Log10(best / window);
+                Assert.Greater(db, previous, $"{kit} {balance.rings[i].voice}");
+                previous = db;
+            }
+        }
+
+        [Test]
         public void EveryKitAndGhostsStayFiniteLoudEnoughAndBelowFullScale([Values] Overwound.Core.DrumKit kit)
         {
             var b = Overwound.Core.Balance.Default(); var s = new Overwound.Core.PolyrhythmSynth(24000, 240, 1);

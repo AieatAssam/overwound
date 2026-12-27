@@ -126,6 +126,7 @@ namespace Overwound.Core
             if (beat <= 0) return; // beat 0 aligns every ring and is not a hit
             int primes = 0, echoes = 0;
             float energy = 0;
+            int lead = -1;
             for (int i = 0; i < MaxRings; i++)
             {
                 Ring r = _rings[i];
@@ -134,6 +135,7 @@ namespace Overwound.Core
                 if (phase == 0) primes |= 1 << i;
                 else if (phase == r.Echo1 || phase == r.Echo2) echoes |= 1 << i;
                 else continue;
+                if (phase == 0) lead = i;
                 energy += phase == 0 ? 1f : .25f;
             }
             // Leave room for simultaneous attacks before the tape saturates.
@@ -142,8 +144,11 @@ namespace Overwound.Core
             {
                 if (((primes | echoes) & (1 << i)) == 0) continue;
                 bool echo = (echoes & (1 << i)) != 0;
+                // A rare primary strike gets the foreground. Leave echoes behind it.
+                float level = (_kit == DrumKit.Mellotron ? TapeKitGain : VoiceGain)[i];
+                if (lead >= 3 && i != lead) level *= echo ? .55f : .68f;
                 uint seed = unchecked((uint)beat * 2654435761u + (uint)i * 40503u);
-                _voices[echo ? i + MaxRings : i].Trigger((VoiceKind)i, echo, gain, _segment.SampleRate, seed, _kit);
+                _voices[echo ? i + MaxRings : i].Trigger((VoiceKind)i, echo, gain * level, _segment.SampleRate, seed, _kit);
             }
             int hits = 0; for (int m = primes | echoes; m != 0; m &= m - 1) hits++;
             if (hits >= 2) _tape.Duck();
@@ -184,6 +189,9 @@ namespace Overwound.Core
             return Math.Sign(x) * (0.5f + 0.46f * (float)Math.Tanh((a - 0.5f) / 0.46f));
         }
 
+        static readonly float[] VoiceGain = { .89f, .92f, .96f, 1.18f, 1.0f, 1.20f, 1.32f, 1.55f };
+        // Detuned unisons in the tape kit reinforce the marimba and bell attacks.
+        static readonly float[] TapeKitGain = { .89f, .92f, .96f, 1.18f, .72f, 1.48f, .92f, 1.85f };
         const float RingGain = 1.15f;
         const double DipSeconds = 0.0015;
         double _dipIn = 1 / (DipSeconds * 48000);
