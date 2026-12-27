@@ -37,7 +37,7 @@ namespace Overwound
             _brand = Ui.Box(_bar, "grow"); var bt = Ui.Text(_brand, "OVERWOUND", "print"); bt.style.fontSize = 21; bt.style.letterSpacing = 9; Ui.Text(_brand, "POLYRHYTHM RECORDER", "tiny").style.fontSize = 11;
             string[] names = { "RINGS", "TAPE", "REEL" };
             for (int i = 0; i < 3; i++) { int t = i; var b = new Button(() => Select(t)) { text = "" }; b.RemoveFromClassList("unity-button"); b.Add(_tabs, "tab"); Ui.Text(b, names[i]); _tabKeys[i] = b; }
-            _amount = new Key(_bar, "×1", () => { _buy = (_buy + 1) % 3; _amount.Main.Set(_buy == 0 ? "×1" : _buy == 1 ? "×10" : "MAX"); Refresh(); }) { tooltip = "Levels per purchase" }; _amount.style.width = 52; _amount.style.height = 52; _amount.style.paddingLeft = _amount.style.paddingRight = 2; _amount.Main.style.fontSize = 15;
+            _amount = new Key(_bar, "×1", () => { _buy = (_buy + 1) % 4; _amount.Main.Set(_buy == 0 ? "×1" : _buy == 1 ? "×10" : _buy == 2 ? "NEXT" : "MAX"); Refresh(); }) { tooltip = "Levels per purchase" }; _amount.style.width = 52; _amount.style.height = 52; _amount.style.paddingLeft = _amount.style.paddingRight = 2; _amount.Main.style.fontSize = 15;
             _list = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden, touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic }; _list.Add(_console, "abs");
             _fade = Ui.Box(_console, "abs"); _fade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _ledge = Ui.Box(_fade, "abs"); _ledge.style.backgroundColor = new Color(1, .90f, .76f, .22f); _ledge.style.borderTopWidth = 1; _ledge.style.borderTopColor = Color.black;
             _shade = Ui.Box(_console, "abs"); _shade.style.backgroundImage = Resources.Load<Texture2D>("UI/fade"); _shade.style.unityBackgroundImageTintColor = new Color(0, 0, 0, .75f);
@@ -136,9 +136,18 @@ namespace Overwound
             _crate.Show(g.Has(UnlockFlag.Workshop));
             if (Time.time > _badgeUntil)
             {
-                bool soon = _s.Next.Any && _s.Next.Count >= Math.Max(3, _s.Big) && _s.Next.Beat - g.LastPaidBeat <= _s.B.telegraphBeats;
+                bool soon = _s.Next.Any && _s.Next.Count >= _s.Big && _s.Next.Beat - g.LastPaidBeat <= _s.B.telegraphBeats;
                 if (soon) { _badge.Show(true); _badgeTop.Set($"{EventNames.Of(_s.Next.Count).ToUpperInvariant()} IN {_s.Next.Beat - g.LastPaidBeat}"); _badgeSub.Set(_narrow ? "Tap: +25%" : "Tap on the beat for +25%"); _badgeSub.Show(true); }
+                else if (!g.Rings[1].Owned && g.Pulses >= e.LevelCost(1))
+                {
+                    _badge.Show(true); _badgeTop.Set("ADD SUB-KICK"); _badgeSub.Set("Two lamps pay ×4"); _badgeSub.Show(true);
+                }
                 else if (!g.FirstTapUsed) { _badge.Show(true); _badgeTop.Set("TAP IN TIME"); _badgeSub.Set("as a lamp meets the needle"); _badgeSub.Show(true); }
+                else if (e.StreakUntilBeat > g.LastPaidBeat && e.StreakLevel > 0)
+                {
+                    _badge.Show(true); _badgeTop.Set($"IN TIME ×{e.StreakBonus:0.0}");
+                    _badgeSub.Set($"{e.StreakUntilBeat - g.LastPaidBeat} beats left"); _badgeSub.Show(true);
+                }
                 else _badge.Show(false);
             }
             _tabKeys[1].Show(g.Has(UnlockFlag.TapeTab)); _tabKeys[2].Show(g.Has(UnlockFlag.ReelTab)); for (int i = 0; i < 3; i++) _tabKeys[i].EnableInClassList("on", i == _tab);
@@ -162,9 +171,8 @@ namespace Overwound
             if (_l.Columns > 1) { _colB = Ui.Box(cols, "grow"); _colB.style.flexBasis = 0; _colB.style.marginLeft = 10; }
             if (_tab == 0) for (int i = 0; i < 8; i++) if (_s.Eco.RingVisible(i)) RingCard(i);
             if (_tab == 1) TapeCards();
-            if (_tab == 2) { CollectedCard(); GhostCard(); }
             if (_tab == 2) for (int t = 0; t < 5; t++) if (_s.Eco.TierVisible(t)) TierCard(t);
-            if (_tab == 2) Guide(_colA);
+            if (_tab == 2) { CollectedCard(); GhostCard(); Guide(_colA); }
         }
 
         void RingCard(int i)
@@ -174,13 +182,13 @@ namespace Overwound
             VisualElement mid = Ui.Box(c, "grow"); mid.style.overflow = Overflow.Hidden; Label name = Ui.Text(mid, p.voice), sub = Ui.Text(mid, "", "small"), earns = Ui.Text(mid, "", "small lit"); earns.tooltip = "What this ring adds to pulses per second"; VisualElement leds = Ui.Box(mid, "leds"); var led = new VisualElement[10]; for (int k = 0; k < 10; k++) led[k] = Ui.Box(leds, "led"); Label mile = Ui.Text(mid, "", "small"); mile.style.marginTop = 1;
             Key echo = null, buy = null;
             echo = new Key(c, "", () => { if (_s.BuyEcho(i)) { OnFeel?.Invoke(HapticKind.Press, .8f); Refresh(); } }, "ECHO") { tooltip = "Add an echo to " + p.voice }; echo.style.width = 68; echo.style.height = _window.x >= 700 && _window.y >= 700 ? 74 : 64; echo.style.flexShrink = 0;
-            buy = new Key(c, "", () => { if (_s.BuyLevels(i, Amount)) { OnFeel?.Invoke(HapticKind.Press, .6f); Refresh(); } }, "", true) { tooltip = "Buy levels of " + p.voice }; buy.style.width = 84; buy.style.height = _window.x >= 700 && _window.y >= 700 ? 74 : 64; buy.style.flexShrink = 0; bool slim = _l.Console.W < 350; if (slim) { name.style.fontSize = 15; echo.style.width = 56; buy.style.width = 68; echo.style.paddingLeft = echo.style.paddingRight = buy.style.paddingLeft = buy.style.paddingRight = 3; echo.Main.style.fontSize = buy.Main.style.fontSize = 15; badge.style.width = badge.style.height = 38; badge.style.marginRight = 6; }
+            buy = new Key(c, "", () => { if (_s.BuyLevels(i, Amount(i))) { OnFeel?.Invoke(HapticKind.Press, .6f); Refresh(); } }, "", true) { tooltip = "Buy levels of " + p.voice }; buy.style.width = 84; buy.style.height = _window.x >= 700 && _window.y >= 700 ? 74 : 64; buy.style.flexShrink = 0; bool slim = _l.Console.W < 350; if (slim) { name.style.fontSize = 15; echo.style.width = 56; buy.style.width = 68; echo.style.paddingLeft = echo.style.paddingRight = buy.style.paddingLeft = buy.style.paddingRight = 3; echo.Main.style.fontSize = buy.Main.style.fontSize = 15; badge.style.width = badge.style.height = 38; badge.style.marginRight = 6; }
             _live.Add(() =>
             {
                 RingState r = _s.S.Rings[i]; Economy e = _s.Eco; badge.EnableInClassList("off", !r.Owned || r.Muted);
                 leds.Show(r.Owned); mile.Show(r.Owned); mile.Set($"×2 at level {(r.Level / _s.B.milestoneEvery + 1) * _s.B.milestoneEvery}"); earns.Show(r.Owned); echo.Show(r.Owned && _s.S.Has(UnlockFlag.BuyRing1) && r.Echoes < 2 && (r.Echoes > 0 || _s.S.RunPulses > e.EchoCost(i) * .25)); 
                 if (!r.Owned) { sub.Set(slim ? $"Every {p.prime}" : $"Hits every {p.prime} beats"); buy.Top.Set("ADD RING"); buy.Main.Set(Format.Price(p.unlockCost)); buy.Gain(e.GainPerSecond(i, 1, 0)); buy.Look(true, _s.S.Pulses >= p.unlockCost); return; }
-                double cost = e.BulkCost(i, Amount, out int n); bool first = i == 0 && !_s.S.Has(UnlockFlag.BuyRing1); buy.Show(!first);
+                double cost = e.BulkCost(i, Amount(i), out int n); bool first = i == 0 && !_s.S.Has(UnlockFlag.BuyRing1); buy.Show(!first);
                 sub.Set($"{(r.Muted ? "Muted · " : "")}Level {r.Level}");
                 double mine = e.RingPerSecond(i), all = e.PulsesPerSecond; earns.Set($"+{Format.Number(mine)}/s · {Share(mine / all)}");
                 buy.Top.Set($"+{n} LVL"); buy.Main.Set(Format.Price(cost)); buy.Gain(e.GainPerSecond(i, n, 0)); buy.Look(true, _s.S.Pulses >= cost);
@@ -189,7 +197,8 @@ namespace Overwound
             });
         }
         static string Share(double x) => x > 0 && x < .01 ? "<1%" : $"{x * 100:0}%";
-        int Amount => _buy == 0 ? 1 : _buy == 1 ? 10 : int.MaxValue;
+        int Amount(int i) => _buy == 0 ? 1 : _buy == 1 ? 10 : _buy == 2
+            ? _s.B.milestoneEvery - _s.S.Rings[i].Level % _s.B.milestoneEvery : int.MaxValue;
 
         void Upgrade(string title, Func<string> sub, Func<string> top, Func<double> cost, Func<bool> max, Func<bool> buy)
         {
@@ -252,22 +261,29 @@ namespace Overwound
             _live.Add(() => total.Set($"{Times(e.GhostPush)} income"));
         }
 
-        static readonly string[] TierText = { "Ends this run and saves it as a ghost reel. Rings and tape upgrades start again. Your collection stays.", "Trades all your Oxide for Acetate and starts a new run. Ghost reels stay, and rings 3 and 5 keep an echo from now on.", "Trades your Acetate, Oxide and ghost reel bonus for Vault Seals. Opens rings 19 and 23.", "Trades everything above for Dubplates.", "Trades everything above for Signal." };
+        static readonly string[] TierText =
+        {
+            "Record your rhythm as a ghost reel. Rings and tape upgrades reset. Keep your collection and permanent upgrades.",
+            "Spend all Oxide. Keep your reels. Woodblock and Sub-Kick each get a free echo on every run.",
+            "Spend Acetate, Oxide and the reel income bonus. Keep recordings. Unlock Tape Bell, Low Reed and 24 hours of away income.",
+            "Spend Seals, Acetate, Oxide and the reel bonus. Start every run with Sub-Kick and halve the original bounce wait.",
+            "Spend Dubplates, Seals, Acetate, Oxide and the reel bonus. Start with three rings, Preservation 3 and a quarter of the original bounce wait."
+        };
 
         void TierCard(int t)
         {
             TierSpec p = _s.B.tiers[t]; Economy e = _s.Eco; string unit = t == 0 ? "pulses" : _s.B.tiers[t < 3 ? t - 1 : t == 3 ? 1 : 2].currency;
             VisualElement c = Card(); c.style.flexDirection = FlexDirection.Column; c.style.alignItems = Align.Stretch;
             VisualElement h = Ui.Box(c, "row"); Ui.Text(h, p.name, "grow"); Label gain = Ui.Text(h, "", "coral right"); Label sub = Ui.Text(c, TierText[t], "small wrap"); sub.style.marginTop = 2; sub.style.marginBottom = 4;
-            Label made = Row(c, t == 0 ? "Pulses made this run" : t < 3 ? $"{unit} you hold" : $"{unit} earned so far", out _), pays = Row(c, "Pays", out _), hold = Row(c, $"Your {p.currency}", out _), next = Row(c, "", out Label nextName), income = Row(c, "Income multiplier", out _), speed = t == 0 ? Row(c, "The new reel plays at", out _) : null;
-            Label why = Ui.Text(c, t == 0 ? $"{Gate(p.gate)} pulses pay 1. Ten times the pulses pay about double. Spent pulses count too." : $"{Gate(p.gate)} {unit} pay 1. Income can dip at first, because this spends all your {unit}, but everything you earn after counts for more.", "small wrap"); why.style.marginTop = 4; why.style.marginBottom = 8;
+            Label made = Row(c, t == 0 ? "Pulses made this run" : t < 3 ? $"{unit} you hold" : t == 3 ? "Acetate since cut" : "Seals since broadcast", out _), pays = Row(c, "Pays", out _), hold = Row(c, $"Your {p.currency}", out _), next = Row(c, "", out Label nextName), income = Row(c, "Income multiplier", out _), speed = t == 0 ? Row(c, "The new reel plays at", out _) : null;
+            Label why = Ui.Text(c, t == 0 ? $"{Gate(p.gate)} pulses pay 1. Ten times the pulses pay about double. Spent pulses count too." : $"{Gate(p.gate)} {unit} pay 1. Each unit adds {p.bonusPerUnit * 100:0}% to this tier. Check the multiplier before resetting.", "small wrap"); why.style.marginTop = 4; why.style.marginBottom = 8;
             var slide = new SlideKey(c, () => { if (_s.Prestige(t)) { _dirty = true; Refresh(); } });
             _live.Add(() =>
             {
-                double r = e.TierReward(t), have = e.TierCounter(t), wait = t == 0 ? _s.B.bounceMinSeconds - _s.S.RunSeconds : 0; bool ok = e.TierReady(t);
+                double r = e.TierReward(t), have = e.TierCounter(t), wait = t == 0 ? e.BounceDelay - _s.S.RunSeconds : 0; bool ok = e.TierReady(t);
                 gain.Set(r >= 1 ? $"+{Format.Number(r)} {p.currency}" : ""); made.Set(Format.Number(have));
                 pays.Set(r >= 1 ? $"+{Format.Number(r)} {p.currency}{(t == 0 ? ", +1 reel" : "")}" : "Nothing yet"); double now = _s.S.Currency[t]; hold.Set(r >= 1 ? $"{Format.Number(now)} → {Format.Number(now + r)}" : Format.Number(now));
-                nextName.Set($"For +{Format.Number(r + 1)} you need"); next.Set($"{Format.Price(e.NeededForMore(t, r))} {unit}");
+                nextName.Set($"To reach +{Format.Number(r + 1)}"); next.Set($"{Format.Price(e.NeededForMore(t, r) - have)} more");
                 income.Set(r >= 1 ? $"{Times(e.PrestigeMultiplier)} → {Times(e.MultiplierAfter(t))}" : Times(e.PrestigeMultiplier));
                 speed?.Set($"{Format.Number(e.PulsesPerSecond)}/s");
                 slide.Look(ok, ok ? "SLIDE TO " + p.verb.ToUpperInvariant() : have < p.gate ? $"{Format.Number(have)} / {Format.Number(p.gate)} {unit}".ToUpperInvariant() : $"READY IN {Math.Ceiling(wait):0} S");
@@ -278,8 +294,9 @@ namespace Overwound
         {
             Balance b = _s.B; VisualElement body = Sheet("HOW IT WORKS", 520, 820, out _);
             void Part(string title, string text) { Ui.Text(body, title, "section"); Label l = Ui.Text(body, text, "small wrap"); l.style.fontSize = 15; }
-            Part("RINGS", "Each ring turns once every 3, 5, 7 beats and so on. When its long lamp meets the needle, it plays and pays. The amber figure on its card is its share of your pulses per second.");
-            Part("LEVELS", $"Every level pays more. Every {b.milestoneEvery} levels the ring's output doubles. The ten small blocks fill up towards the next doubling.");
+            Part("OVERWOUND", "Build a beat from loops of different lengths. Stack their hits to earn pulses, then record a ghost reel to play alongside your next run.");
+            Part("RINGS", "Each ring turns once every 3, 5, 7 beats and so on. When its long lamp meets the needle, it plays and pays. Tap the numbered badge to mute a voice. Muted rings still pay.");
+            Part("LEVELS", $"Every level pays more. Every {b.milestoneEvery} levels the ring's output doubles. Choose NEXT to buy exactly enough levels for the next doubling, or MAX to spend what you can afford.");
             Part("ECHOES", $"An echo adds a round lamp, so the ring plays on one more beat of every turn, for {b.echoYield * 100:0}% of its normal pay. Each ring can have two.");
             var m = b.eventMultiplier; Part("ALIGNMENTS", $"Rings that meet the needle on the same beat multiply each other. Two pay ×{m[2]:0}, three ×{m[3]:0}, four ×{m[4]:0}, five ×{m[5]:0} and six ×{m[6]:#,0}. A new ring raises the income of all the others.");
             Part("TAPPING", $"Tap as a lamp meets the needle for ×{b.streak1:0.0} income, then ×{b.streak2:0}, for {b.streakBeats} beats. A mistimed tap ends that and costs {b.missBeats:0} beats of income, at most {b.missShare * 100:0}% of your pulses. Hit an announced alignment on the beat for {b.syncBonus * 100:0}% more.");

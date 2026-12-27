@@ -38,7 +38,8 @@ namespace Overwound.Core
         public double WearRate => B.wearPerBeat * Math.Pow(B.preservationFactor, S.Preservation);
         public double Health => HealthAt(S.WearBeats);
         public double HealthAt(double wearBeats) => Math.Max(B.healthFloor, Math.Exp(-WearRate * wearBeats));
-        public double ResonanceBonus => 1 + Math.Min(B.resonanceCap, B.resonancePerCharge * S.Resonance);
+        public double ResonanceBonus => ResonanceAt(S.Resonance);
+        double ResonanceAt(double charge) => 1 + Math.Min(B.resonanceCap, B.resonancePerCharge * charge);
         public double StreakBonus => StreakLevel == 0 ? 1 : StreakLevel == 1 ? B.streak1 : B.streak2;
 
         public double PrestigeMultiplier => Collected(S.Currency[0], S.GhostReelCount, 1, 0);
@@ -93,20 +94,26 @@ namespace Overwound.Core
             return count == 0 ? 0 : sum * EventMultiplier(count);
         }
 
+        double NextResonance(int primes, out int nearA, out int nearB)
+        {
+            nearA = nearB = -1;
+            double charge = S.Resonance * B.resonanceKeep;
+            for (int i = 0; i < S.Rings.Length; i++)
+            {
+                if ((primes & (1 << i)) == 0) continue;
+                for (int j = 0; j < S.Rings.Length; j++)
+                    if (j != i && (_lastPrimeMask & (1 << j)) != 0) { charge++; nearA = j; nearB = i; }
+            }
+            return charge;
+        }
+
         /// <summary>Plays one beat: wear, resonance, payout and statistics.</summary>
         public BeatResult PlayBeat(long beat)
         {
             Hits(beat, out int primes, out int echoes);
             double pay = BasePayout(primes, echoes, out int k);
 
-            int nearA = -1, nearB = -1;
-            S.Resonance *= B.resonanceKeep;
-            for (int i = 0; i < S.Rings.Length; i++)
-            {
-                if ((primes & (1 << i)) == 0) continue;
-                for (int j = 0; j < S.Rings.Length; j++)
-                    if (j != i && (_lastPrimeMask & (1 << j)) != 0) { S.Resonance += 1; nearA = j; nearB = i; }
-            }
+            S.Resonance = NextResonance(primes, out int nearA, out int nearB);
             _lastPrimeMask = primes;
 
             if (StreakLevel > 0 && beat > StreakUntilBeat) { StreakLevel = 0; TapRun = 0; }
@@ -137,6 +144,7 @@ namespace Overwound.Core
         {
             int n = S.Rings.Length;
             Span<double> p = stackalloc double[n];
+            p.Clear(); // Locked rings must have zero probability even on an uncleared stack.
             Span<double> value = stackalloc double[n]; // probability-weighted yield
             Span<double> dist = stackalloc double[n + 1];
             for (int i = 0; i < n; i++)
@@ -322,14 +330,13 @@ namespace Overwound.Core
         {
             lost = 0;
             long near = (long)Math.Round(beat);
-            if (near < 1) return TapGrade.Ignored;
+            if (near < 1 || near == _lastTap) return TapGrade.Ignored;
             if (!InTime(beat))
             {
                 StreakLevel = 0; TapRun = 0;
                 if (S.FirstTapUsed) { lost = Math.Min(MeanPerBeat() * Health * PrestigeMultiplier * GhostPush * B.missBeats, S.Pulses * B.missShare); S.Pulses -= lost; }
                 return TapGrade.Miss;
             }
-            if (near == _lastTap) return TapGrade.Ignored; // one lamp, one tap
             _lastTap = near; TapRun++;
             if (!S.FirstTapUsed) { S.FirstTapUsed = true; StreakLevel = 2; }
             else StreakLevel = Math.Min(2, StreakLevel + 1);
@@ -347,13 +354,13 @@ namespace Overwound.Core
         /// <summary>How far a tap was from the nearest beat with a lamp, in beats: below 0 early, above 0 late, 0 when none is within a beat.</summary>
         public double Offset(double beat)
         {
-            double best = 0;
+            double best = double.PositiveInfinity;
             for (long b = Math.Max(1, (long)Math.Floor(beat) - 1); b <= (long)Math.Floor(beat) + 2; b++)
             {
                 Hits(b, out int p, out int e); double d = beat - b;
-                if ((p | e) != 0 && Math.Abs(d) <= 1 && (best == 0 || Math.Abs(d) < Math.Abs(best))) best = d;
+                if ((p | e) != 0 && Math.Abs(d) <= 1 && Math.Abs(d) < Math.Abs(best)) best = d;
             }
-            return best;
+            return double.IsInfinity(best) ? 0 : best;
         }
 
         public enum SyncResult { None, Hit, Miss }
@@ -363,7 +370,7 @@ namespace Overwound.Core
         {
             bonus = 0;
             double window = B.syncWindowSeconds * Bpm / 60.0;
-            bool late = last.Count >= 3 && beat - last.Beat <= window && (last.Beat == _syncTarget || last.Beat == _syncBefore);
+            bool late = last.Count >= 2 && beat - last.Beat <= window && (last.Beat == _syncTarget || last.Beat == _syncBefore);
             long target = late ? last.Beat : next.Any ? next.Beat : -1;
             if (target < 0 || target == _syncSpent) return SyncResult.None;
             if ((long)Math.Round(beat) != target && InTime(beat)) return SyncResult.None; // keeping time on the way there does not spend it
@@ -374,7 +381,7 @@ namespace Overwound.Core
             else
             {
                 Hits(target, out int p, out int e);
-                pay = BasePayout(p, e, out k) * Health * PrestigeMultiplier * GhostPush * ResonanceBonus;
+                pay = BasePayout(p, e, out k) * Health * PrestigeMultiplier * GhostPush * ResonanceAt(NextResonance(p, out _, out _)) * StreakBonus;
             }
             bonus = pay * B.syncBonus;
             Earn(bonus);
@@ -403,7 +410,8 @@ namespace Overwound.Core
             return c < gate ? 0 : Math.Floor(Math.Pow(c / gate, B.tiers[t].exponent) + 1e-9);
         }
 
-        public bool TierReady(int t) => TierReward(t) >= 1 && (t > 0 || S.RunSeconds >= B.bounceMinSeconds);
+        public double BounceDelay => B.bounceMinSeconds / (S.TierCount[4] > 0 ? 4 : S.TierCount[3] > 0 ? 2 : 1);
+        public bool TierReady(int t) => TierVisible(t) && TierReward(t) >= 1 && (t > 0 || S.RunSeconds >= BounceDelay);
         public bool TierVisible(int t) => t == 0 || S.TierCount[t - 1] > 0;
 
         /// <summary>Performs a prestige. Tier 0 also returns the reel it stamped.</summary>
@@ -422,6 +430,9 @@ namespace Overwound.Core
             if (t == 3) S.AcetateSinceDub = 0;
             if (t == 4) { S.SealsSinceSignal = 0; S.AcetateSinceDub = 0; }
             S.ResetRun(S.TierCount[1] > 0 ? 1 : 0);
+            if (S.TierCount[3] > 0) S.Rings[1].Level = 1;
+            if (S.TierCount[4] > 0) { S.Rings[2].Level = 1; S.Preservation = Math.Min(3, B.maxPreservation); }
+            _syncSpent = _syncTarget = _syncBefore = -1;
             StreakLevel = 0; TapRun = 0; _lastTap = -1;
             _lastPrimeMask = 0;
             return true;

@@ -125,6 +125,7 @@ namespace Overwound.Core
             }
             if (beat <= 0) return; // beat 0 aligns every ring and is not a hit
             int primes = 0, echoes = 0;
+            float energy = 0;
             for (int i = 0; i < MaxRings; i++)
             {
                 Ring r = _rings[i];
@@ -133,9 +134,16 @@ namespace Overwound.Core
                 if (phase == 0) primes |= 1 << i;
                 else if (phase == r.Echo1 || phase == r.Echo2) echoes |= 1 << i;
                 else continue;
-                bool echo = phase != 0;
+                energy += phase == 0 ? 1f : .25f;
+            }
+            // Leave room for simultaneous attacks before the tape saturates.
+            float gain = .5f / (float)Math.Sqrt(1 + .40 * Math.Max(0, energy - 1));
+            for (int i = 0; i < MaxRings; i++)
+            {
+                if (((primes | echoes) & (1 << i)) == 0) continue;
+                bool echo = (echoes & (1 << i)) != 0;
                 uint seed = unchecked((uint)beat * 2654435761u + (uint)i * 40503u);
-                _voices[echo ? i + MaxRings : i].Trigger((VoiceKind)i, echo, 0.5f, _segment.SampleRate, seed, _kit);
+                _voices[echo ? i + MaxRings : i].Trigger((VoiceKind)i, echo, gain, _segment.SampleRate, seed, _kit);
             }
             int hits = 0; for (int m = primes | echoes; m != 0; m &= m - 1) hits++;
             if (hits >= 2) _tape.Duck();
@@ -176,7 +184,7 @@ namespace Overwound.Core
             return Math.Sign(x) * (0.5f + 0.46f * (float)Math.Tanh((a - 0.5f) / 0.46f));
         }
 
-        const float RingGain = 1.35f;
+        const float RingGain = 1.15f;
         const double DipSeconds = 0.0015;
         double _dipIn = 1 / (DipSeconds * 48000);
 

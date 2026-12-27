@@ -91,6 +91,44 @@ namespace Overwound.Tests
             Assert.Greater(e.ResonanceBonus, 1.04);
         }
 
+        [TestCase(-0.04)]
+        [TestCase(0.04)]
+        public void DuetSyncPaysOnceOnEitherSideOfTheBeat(double offset)
+        {
+            Economy e = New(1, 1);
+            e.S.Resonance = 2;
+            Upcoming duet = e.NextEvent(12, 2, 8);
+            e.Announce(duet);
+            BeatResult hit = offset > 0 ? e.PlayBeat(15) : default;
+            Assert.IsTrue(e.Tap(15 + offset));
+            Assert.AreEqual(Economy.SyncResult.Hit, e.TrySync(15 + offset, duet, hit, out double bonus));
+            if (offset < 0) hit = e.PlayBeat(15);
+            Assert.AreEqual(hit.Payout * e.B.syncBonus, bonus, 1e-8);
+            Assert.AreEqual(Economy.SyncResult.None, e.TrySync(15.06, default, hit, out _));
+            Assert.AreEqual(Economy.TapGrade.Ignored, e.Tap(15.4, out double lost));
+            Assert.AreEqual(0, lost);
+        }
+
+        [Test]
+        public void LateTierStartsPersistThroughBounces()
+        {
+            Economy e = New(1);
+            e.S.AcetateSinceDub = 32;
+            Assert.IsFalse(e.Prestige(3, out _));
+            e.S.TierCount[2] = 1;
+            Assert.IsTrue(e.Prestige(3, out _));
+            Assert.AreEqual(60, e.BounceDelay);
+            Assert.IsTrue(e.S.Rings[1].Owned);
+            e.S.SealsSinceSignal = 12;
+            Assert.IsTrue(e.Prestige(4, out _));
+            e.S.RunPulses = 20e6;
+            e.S.RunSeconds = 30;
+            Assert.IsTrue(e.Prestige(0, out _));
+            Assert.IsTrue(e.S.Rings[2].Owned);
+            Assert.AreEqual(3, e.S.Preservation);
+            Assert.AreEqual(30, e.BounceDelay);
+        }
+
         [Test]
         public void TapStreakAndSyncRewardTimingNotMashing()
         {
@@ -135,7 +173,7 @@ namespace Overwound.Tests
         [Test]
         public void EveryTierDeliversTheMultiplierAndTheNextStepItPromised([Range(0, 4)] int t)
         {
-            Economy e = New(5, 5, 5); GameState s = e.S; s.RunPulses = 9e8; s.RunSeconds = 999; s.GhostReelCount = 3; s.Currency = new double[] { 70, 13, 4, 2, 1 }; s.AcetateSinceDub = 200; s.SealsSinceSignal = 130;
+            Economy e = New(5, 5, 5); GameState s = e.S; s.RunPulses = 9e8; s.RunSeconds = 999; Array.Fill(s.TierCount, 1); s.GhostReelCount = 3; s.Currency = new double[] { 70, 13, 4, 2, 1 }; s.AcetateSinceDub = 200; s.SealsSinceSignal = 130;
             double want = e.MultiplierAfter(t), r = e.TierReward(t), have = e.TierCounter(t), next = e.NeededForMore(t, r);
             Assert.Greater(next, have); Assert.GreaterOrEqual(Math.Floor(Math.Pow(next * 1.000001 / e.B.tiers[t].gate, e.B.tiers[t].exponent)), r + 1);
             Assert.IsTrue(e.Prestige(t, out _)); Assert.AreEqual(want, e.PrestigeMultiplier, want * 1e-9); Assert.AreEqual(t == 0 ? 4 : t == 1 ? 3 : 0, s.GhostReelCount);
@@ -177,7 +215,7 @@ namespace Overwound.Tests
             Assert.AreEqual(1 + 0.35 + 0.25, e.PrestigeMultiplier, 1e-12);
             for (int t = 1; t < 5; t++)
             {
-                if (t == 3) e.S.AcetateSinceDub = 150; else if (t == 4) e.S.SealsSinceSignal = 100; else e.S.Currency[t - 1] = e.B.tiers[t].gate;
+                if (t == 3) e.S.AcetateSinceDub = e.B.tiers[t].gate; else if (t == 4) e.S.SealsSinceSignal = e.B.tiers[t].gate; else e.S.Currency[t - 1] = e.B.tiers[t].gate;
                 Assert.AreEqual(1, e.TierReward(t), $"tier {t + 1}");
                 Assert.IsTrue(e.Prestige(t, out _));
                 for (int i = 0; i < t; i++) Assert.AreEqual(0, e.S.Currency[i]);

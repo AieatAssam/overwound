@@ -122,6 +122,7 @@ namespace Overwound.Core
         public bool Prestige(int tier)
         {
             if (!Eco.Prestige(tier, out GhostReel reel)) return false;
+            Last = default;
             CatalogItem fresh = Catalog.Grant(S);
             Refresh(); SendAll(); if (fresh != null) OnGrant?.Invoke(fresh);
             OnPrestige?.Invoke(tier, reel); OnReelsChanged?.Invoke();
@@ -131,8 +132,10 @@ namespace Overwound.Core
         public struct TapOutcome { public Economy.TapGrade Grade; public Economy.SyncResult Sync; public double Bonus, Lost, Offset; public bool InTime => Grade == Economy.TapGrade.Good; }
         public TapOutcome Tap()
         {
-            var o = new TapOutcome { Sync = Eco.TrySync(Beat, Next.Any && Next.Beat - S.LastPaidBeat <= B.telegraphBeats ? Next : default, Last, out double bonus) };
-            o.Offset = Eco.Offset(Beat); o.Grade = Eco.Tap(Beat, out o.Lost); o.Bonus = bonus;
+            var o = new TapOutcome { Offset = Eco.Offset(Beat) };
+            o.Grade = Eco.Tap(Beat, out o.Lost);
+            if (o.Grade != Economy.TapGrade.Ignored)
+                o.Sync = Eco.TrySync(Beat, Next.Any && Next.Beat - S.LastPaidBeat <= B.telegraphBeats ? Next : default, Last, out o.Bonus);
             TapSound sound = o.Sync == Economy.SyncResult.Hit ? TapSound.Sync : o.InTime ? TapSound.Good : o.Grade == Economy.TapGrade.Miss ? TapSound.Miss : TapSound.Click;
             Synth.Send(SynthCommand.Tap(sound, Eco.TapRun - 1)); return o;
         }

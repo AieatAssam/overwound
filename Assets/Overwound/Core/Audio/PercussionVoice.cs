@@ -39,7 +39,7 @@ namespace Overwound.Core
                 case VoiceKind.Rimshot:
                     f1 = 860; f2 = 1720; a1 = 0.45f; a2 = 0.35f; t1 = 0.110; t2 = 0.070; noise = 0.50f; noiseT = 0.060; hp = 350; lp = 8000; drive = 1.6f; break;
                 case VoiceKind.BrushedHat:
-                    f1 = 0; a1 = 0; t1 = 0.01; noise = 0.95f; noiseT = 0.130; hp = echo ? 6500 : 4200; lp = 13000; break;
+                    f1 = 0; a1 = 0; t1 = 0.01; noise = 0.89f; noiseT = 0.155; hp = echo ? 6500 : 4200; lp = 10000; break;
                 case VoiceKind.GlassMarimba:
                     f1 = 660; f2 = 2640; a1 = 0.6f; a2 = 0.22f; t1 = 0.42; t2 = 0.12; break;
                 case VoiceKind.TapeBell:
@@ -72,7 +72,7 @@ namespace Overwound.Core
             _hpX = _hpY = _lp = 0;
             _attack = 0; _attackStep = (float)(1.0 / Math.Max(1, attack * fs)); // never less than 0.5 ms, so no click
             _drive = drive;
-            _snap = kit == DrumKit.Mellotron ? 0.25f : 0.8f; _snapMul = (float)Math.Exp(-1 / (0.007 * fs)); // the first milliseconds stand out: that is the punch
+            _snap = kit == DrumKit.Mellotron ? 0.25f : kind == VoiceKind.BrushedHat ? 0.45f : 0.8f; _snapMul = (float)Math.Exp(-1 / (0.007 * fs)); // the first milliseconds stand out: that is the punch
             _rng = seed | 1u;
             _active = true;
         }
