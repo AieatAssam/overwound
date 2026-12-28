@@ -13,8 +13,8 @@ Shader "Overwound/Ring"
         [NoScaleOffset] _Numerals ("Numerals", 2D) = "black" {}
         _Radii ("Inner, outer, spoke half width, numeral cell", Vector) = (0.4, 0.6, 0.04, 0)
         _Plate ("Numeral spoke, its half width, numeral half height, one point", Vector) = (-1, 0, 0, .005)
-        _Beats ("Prime, echo 1, echo 2, echoes owned", Vector) = (5, 2, 3, 0)
-        _Lamp ("Lamp levels: notch, echo 1, echo 2, all", Vector) = (0.5, 0.4, 0.4, 1)
+        _Beats ("Prime, echo mask, flashing spoke, echoes owned", Vector) = (5, 2, 3, 0)
+        _Lamp ("Lamp levels: notch, echo idle, echo flash, all", Vector) = (0.5, 0.4, 0.4, 1)
         [HDR] _LampColor ("Lamp colour", Color) = (3.6, 0.72, 0.05, 1)
         _WindowDepth ("Window opening", Range(0,1)) = 1
     }
@@ -114,11 +114,15 @@ Shader "Overwound/Ring"
                 float glow = _Lamp.x * exp(-max(dBar, 0) / (half1 * .28));
                 float core = _Lamp.x * lit * (1 + .8 * saturate(1 - abs(q0.x) / lampW));
                 float eyeR = max(min(_Radii.z * .72, half1 * .42), min(half1 * .70, 3.1 * pt));
-                [unroll] for (int e2 = 0; e2 < 2; e2++)
+                // The nearest spoke is the only possible eye at this pixel.
+                // All 23 bits of the mask fit exactly in a float.
+                if (_Beats.w > 0)
                 {
-                    float own = step(e2 + .5, _Beats.w);
-                    float2 qe = AtBeat(p, e2 == 0 ? _Beats.y : _Beats.z);
-                    float level = e2 == 0 ? _Lamp.y : _Lamp.z;
+                    float spoke = round(atan2(-p.x, p.y) * _Beats.x / TWO_PI);
+                    if (spoke < 0) spoke += _Beats.x;
+                    float own = ((uint)_Beats.y >> (uint)spoke) & 1u;
+                    float2 qe = AtBeat(p, spoke);
+                    float level = _Lamp.y + (spoke == _Beats.z ? _Lamp.z : 0);
                     float dc = length(qe) - eyeR;
                     float annulus = abs(dc + eyeR * .26) - eyeR * .20;
                     seat = max(seat, own * saturate(.5 - (dc - bevel * .6) / px));

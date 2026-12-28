@@ -35,7 +35,7 @@ namespace Overwound.Core
                 {
                     int index = Array.FindIndex(b.rings, s => s.prime == g.Primes[r]); if (index < 0) continue;
                     RingSpec spec = b.rings[index]; int phase = beat % spec.prime;
-                    bool echo = (g.Echoes[r] >= 1 && phase == spec.echo1Beat) || (g.Echoes[r] >= 2 && phase == spec.echo2Beat);
+                    bool echo = (spec.EchoMask(g.Echoes[r]) & (1 << phase)) != 0;
                     if (phase != 0 && !echo) continue;
                     var v = new PercussionVoice(); v.Trigger((VoiceKind)index, echo, 0.5f, Rate, g.Seed + (uint)(beat * 131 + r), kit);
                     int at = (int)(perBeat * (beat - 1));

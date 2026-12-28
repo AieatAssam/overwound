@@ -29,6 +29,33 @@ namespace Overwound.Tests
         }
 
         [Test]
+        public void ReturningPlayerCanAutomateLowerRingsWithoutSpendingAwayIncome()
+        {
+            SaveFile f = Fresh();
+            f.State.TierCount[0] = 5;
+            f.State.TierCount[1] = 2;
+            f.State.AcetateSinceDub = 3;
+            f.State.Currency[1] = 3;
+            Session s = New(f, 1000, 1);
+            Assert.AreEqual(3, s.S.LifetimeAcetate);
+            Assert.IsTrue(s.Eco.AutoUnlocked(1));
+            Assert.IsFalse(s.Eco.AutoUnlocked(3));
+            Assert.IsFalse(s.Eco.AutoEnabled(1));
+            s.Eco.SetAutoBuy(1, true);
+            s = New(f, 3601000, 3601);
+            Assert.Greater(s.Away.Earned, 0);
+            Assert.IsFalse(s.S.Rings[1].Owned);
+            Assert.AreEqual(0, s.S.AutoBudget);
+            int opened = 0;
+            s.OnPurchase += () => opened++;
+            Run(s, 0, 20);
+            Assert.AreEqual(1, opened);
+            Assert.IsTrue(s.S.Rings[1].Owned);
+            Assert.GreaterOrEqual(s.S.Pulses, s.Away.Earned);
+            Assert.IsFalse(s.S.Rings[2].Owned);
+        }
+
+        [Test]
         public void LooksAreEarnedOnceAndNeverSpent()
         {
             var s = new GameState(8); s.Currency[0] = 13; Assert.NotNull(Catalog.Grant(s)); Assert.IsTrue(s.Owned.Contains("aluminium")); Assert.AreEqual(13, s.Currency[0]);

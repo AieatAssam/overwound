@@ -83,7 +83,7 @@ namespace Overwound
             Layout rest = LayoutSolver.Solve(i); float want = i.Detent == Detent.Peek ? rest.DrawerPeek : i.Detent == Detent.Half ? rest.DrawerHalf : rest.DrawerFull;
             if (_drawer < 0 || !_placed || rest.ConsoleIsPanel || _window != new Vector2(i.Width, i.Height)) _drawer = want;
             else if (!_dragging && _drawer != want) { float dt = Mathf.Min(Dt, .05f); _drawer = Mathf.SmoothDamp(_drawer, want, ref _drawerV, .11f, 9999, dt); if (Mathf.Abs(_drawer - want) < .3f) { _drawer = want; _drawerV = 0; } }
-            int key = HashCode.Combine(px, scale, i.SafeTop + i.SafeBottom * 7 + i.SafeLeft * 31, _drawer, HashCode.Combine(console, i.ShowWaterfall, i.LeftHanded, s.Has(UnlockFlag.Meter), s.Has(UnlockFlag.Tabs)));
+            int key = HashCode.Combine(px, scale, i.SafeTop + i.SafeBottom * 7 + i.SafeLeft * 31, _drawer, HashCode.Combine(console, i.ShowWaterfall, i.LeftHanded, s.Has(UnlockFlag.Meter), s.Has(UnlockFlag.Tabs), Session.Eco.AutoUnlocked(0)));
             if (!force && _placed && key == _layoutKey) return;
             _layoutKey = key; _placed = true; _scale = scale; _window = new Vector2(i.Width, i.Height); _panel.scaleMode = PanelScaleMode.ConstantPixelSize; _panel.scale = scale;
             i.DrawerHeight = _drawer; Layout = LayoutSolver.Solve(i);
@@ -119,7 +119,7 @@ namespace Overwound
             for (int i = 0; i < b.rings.Length; i++)
             {
                 bool prime = (r.PrimeMask >> i & 1) != 0, echo = (r.EchoMask >> i & 1) != 0; if (!prime && !echo) continue;
-                Stage.Dial.Hit(i, prime ? 0 : r.Beat % b.rings[i].prime == b.rings[i].echo1Beat ? 1 : 2); if (!Session.S.Rings[i].Muted) Stage.Waterfall.Hit(i, echo, 1);
+                Stage.Dial.Hit(i, (int)(r.Beat % b.rings[i].prime)); if (!Session.S.Rings[i].Muted) Stage.Waterfall.Hit(i, echo, 1);
             }
             if (r.Count >= 2 && r.Count < big) Haptics.Play(HapticKind.Tick, .5f);
             if (r.Count < big) return;
@@ -127,7 +127,7 @@ namespace Overwound
             if (_landIn <= 0 && (Host - _lastFlash >= 1 || Device != null)) { _lastFlash = (float)Host; Stage.Celebrate(strength, r.Count >= 5 && !_dim ? 1 : 0); }
             Stage.Waterfall.Align(1);
             Haptics.Play(r.Count >= 6 ? HapticKind.Grand : r.Count >= 4 ? HapticKind.Swell : HapticKind.Thump, 1);
-            Interface.Badge($"{EventNames.Of(r.Count).ToUpperInvariant()} ×{Format.Number(b.eventMultiplier[r.Count])}", "+" + Format.Number(r.Payout), 1.8f);
+            Interface.Badge($"{EventNames.Of(r.Count).ToUpperInvariant()} ×{Format.Number(Session.Eco.EventMultiplier(r.Count))}", "+" + Format.Number(r.Payout), 1.8f);
         }
 
         void Unlocked(UnlockFlag f) { if ((f & UnlockFlag.Meter) != 0) _meterSlide = 0; Interface.Refresh(); Haptics.Play(HapticKind.Detent, .6f); }

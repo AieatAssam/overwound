@@ -7,12 +7,12 @@ static class AudioRender
     public static void Run(string dir)
     {
         const int Rate = 48000; Directory.CreateDirectory(dir);
-        int[] primes = { 3, 5, 7, 11, 13, 17, 19, 23 }, e1 = { 1, 4, 4, 3, 8, 12, 12, 15 }, e2 = { 2, 2, 2, 7, 4, 6, 6, 7 };
+        var specs = Balance.Default().rings;
 
         float[] Render(double seconds, double bpm, double wear, int rings, bool echoes, DrumKit kit, int only = -1, double hiss = 1)
         {
             var s = new PolyrhythmSynth(Rate, bpm, 1); s.Send(SynthCommand.Kit(kit)); s.Send(SynthCommand.Wear(wear)); s.Send(SynthCommand.Mix(hiss, 0));
-            for (int i = 0; i < 8; i++) s.Send(SynthCommand.SetRing(i, primes[i], only >= 0 ? i == only : i < rings, echoes ? e1[i] : 0, echoes ? e2[i] : 0));
+            for (int i = 0; i < 8; i++) s.Send(SynthCommand.SetRing(i, specs[i].prime, only >= 0 ? i == only : i < rings, echoes ? specs[i].EchoMask(specs[i].EchoCapacity) : 0));
             var o = new float[(int)(seconds * Rate) * 2]; var block = new float[512 * 2];
             for (int n = 0; n < o.Length; n += block.Length) { Array.Clear(block); s.Render(block, 2, n / 2 / (double)Rate, Rate); Array.Copy(block, 0, o, n, Math.Min(block.Length, o.Length - n)); }
             return o;
@@ -38,7 +38,7 @@ static class AudioRender
             w.Write("RIFF"u8.ToArray()); w.Write(36 + bytes); w.Write("WAVEfmt "u8.ToArray()); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(Rate); w.Write(Rate * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8.ToArray()); w.Write(bytes);
             foreach (float f in d) w.Write((short)Math.Clamp(f * 32767, -32768, 32767));
         }
-        foreach (DrumKit k in Enum.GetValues<DrumKit>()) { for (int v = 0; v < 8; v++) Report($"{k} voice {primes[v]}", Render(v < 5 ? 8 : 9, v < 5 ? 120 : 200, 0, 8, false, k, v, 0)); }
+        foreach (DrumKit k in Enum.GetValues<DrumKit>()) { for (int v = 0; v < 8; v++) Report($"{k} voice {specs[v].prime}", Render(v < 5 ? 8 : 9, v < 5 ? 120 : 200, 0, 8, false, k, v, 0)); }
         Wav("analog-pulse", Render(10, 120, 0, 8, true, DrumKit.Studio, 5, 0));
         Wav("eight-rings", Render(24, 120, 0, 8, true, DrumKit.Studio));
         foreach (var (n, w) in new[] { ("fresh", 0.0), ("worn", .5), ("ruined", .85) }) { var d = Render(20, 120, w, 6, true, DrumKit.Studio); Report("six rings " + n, d); Wav("six-rings-" + n, d); }
@@ -46,7 +46,7 @@ static class AudioRender
         // Someone tapping along: five in time, one miss, two more, then the chord. Alone, then over the rings.
         foreach (bool alone in new[] { true, false })
         {
-            var s = new PolyrhythmSynth(Rate, 90, 1); if (alone) s.Send(SynthCommand.Mix(0, 0)); else for (int i = 0; i < 3; i++) s.Send(SynthCommand.SetRing(i, primes[i], true, 0, 0));
+            var s = new PolyrhythmSynth(Rate, 90, 1); if (alone) s.Send(SynthCommand.Mix(0, 0)); else for (int i = 0; i < 3; i++) s.Send(SynthCommand.SetRing(i, specs[i].prime, true, 0));
             var d = new float[14 * Rate * 2]; var block = new float[512]; int at = 0; (double, TapSound, int)[] taps = { (2, TapSound.Good, 0), (3.35, TapSound.Good, 1), (4.02, TapSound.Good, 2), (5.35, TapSound.Good, 3), (6.02, TapSound.Good, 4), (6.9, TapSound.Miss, 0), (8.7, TapSound.Good, 0), (9.4, TapSound.Good, 1), (10.7, TapSound.Sync, 2) };
             for (int n = 0; n < d.Length; n += 512) { if (at < taps.Length && n / 2 >= taps[at].Item1 * Rate) { s.Send(SynthCommand.Tap(taps[at].Item2, taps[at].Item3)); at++; } Array.Clear(block); s.Render(block, 2, n / 2 / (double)Rate, Rate); Array.Copy(block, 0, d, n, Math.Min(512, d.Length - n)); }
             Wav(alone ? "taps-alone" : "taps-with-rings", d); if (!alone) { Report("taps with rings", d); continue; }

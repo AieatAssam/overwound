@@ -30,6 +30,8 @@ namespace Overwound.Core
 
         // this run
         public double Pulses, RunPulses, RunSeconds;
+        // AutoBudget is a spending limit inside Pulses, never a second wallet.
+        public double AutoBudget;
         public double WearBeats;
         public int BpmSteps, Preservation;
         public double Resonance;
@@ -38,7 +40,8 @@ namespace Overwound.Core
 
         // kept across tiers. Currency[i] belongs to tier i + 1.
         public double[] Currency = new double[5];
-        public double AcetateSinceDub, SealsSinceSignal;
+        public double AcetateSinceDub, SealsSinceSignal, LifetimeAcetate;
+        public int AutoBuyMask, LegacyBuyers;
         public int[] TierCount = new int[5];
         public int GhostReelCount;
         public System.Collections.Generic.List<GhostReel> Reels = new System.Collections.Generic.List<GhostReel>();
@@ -61,13 +64,13 @@ namespace Overwound.Core
         }
 
         /// <summary>Clears a run. The beat keeps counting: resetting it would replay the alignment at beat 0.</summary>
-        public void ResetRun(int blueprintEchoes)
+        public void ResetRun()
         {
-            Pulses = RunPulses = RunSeconds = WearBeats = Resonance = 0;
-            BpmSteps = Preservation = RunBestEvent = 0;
-            for (int i = 0; i < Rings.Length; i++) { Rings[i].Level = 0; Rings[i].Echoes = 0; Rings[i].Muted = false; }
+            Pulses = RunPulses = RunSeconds = WearBeats = Resonance = AutoBudget = 0;
+            if (TierCount[3] == 0) BpmSteps = 0;
+            Preservation = RunBestEvent = 0;
+            for (int i = 0; i < Rings.Length; i++) { Rings[i].Level = 0; if (TierCount[4] == 0) Rings[i].Echoes = 0; Rings[i].Muted = false; }
             Rings[0].Level = 1;
-            if (blueprintEchoes > 0) { Rings[0].Echoes = 1; Rings[1].Echoes = 1; } // Ring 2's waits until the ring is bought
         }
 
         public bool Has(UnlockFlag f) => (Unlocks & (int)f) != 0;

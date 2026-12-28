@@ -31,33 +31,103 @@ namespace Overwound.Core
         long _lastTap = -1;
         long _syncTarget = -1, _syncBefore = -1, _syncSpent = -1;
 
-        public Economy(Balance balance, GameState state) { B = balance; S = state; }
+        public Economy(Balance balance, GameState state)
+        {
+            B = balance; S = state;
+            // Older saves tracked presses and resettable counters, not lifetime Acetate.
+            // Infer a lower bound without adding overlapping reset periods together.
+            if (S.LifetimeAcetate == 0 && S.TierCount[1] > 0)
+                S.LifetimeAcetate = Math.Max(S.TierCount[1], Math.Max(
+                    S.TierCount[2] * 8.0 + S.Currency[1],
+                    S.TierCount[3] * 32.0 + S.AcetateSinceDub));
+            ApplyPermanentUpgrades();
+        }
+
+        // Applies to old saves before offline settlement, and survives trading Acetate.
+        void ApplyPermanentUpgrades()
+        {
+            int startingSteps = S.TierCount[2] > 0 ? 6 : S.TierCount[1] > 0 ? 3 : 0;
+            S.BpmSteps = Math.Max(S.BpmSteps, Math.Min(startingSteps, B.maxBpmSteps));
+            S.Preservation = Math.Max(S.Preservation, PermanentPreservation);
+            for (int i = 2; i < S.Rings.Length && i - 2 < S.Currency[3]; i++)
+                S.Rings[i].Echoes = Math.Max(1, S.Rings[i].Echoes);
+            if (S.TierCount[1] == 0) return;
+            for (int i = 0; i < Math.Min(2, S.Rings.Length); i++)
+                S.Rings[i].Echoes = B.rings[i].EchoCapacity;
+        }
+
+        public int PermanentPreservation => S.TierCount[4] > 0 ? B.maxPreservation
+            : (int)Math.Min(S.Currency[2], Math.Min(6, B.maxPreservation));
+
+        const int ExtendedAway = 2, DoubleAlignments = 4, FreshTape = 8, FullStudio = 16;
+        public double AwayHours => S.Currency[4] >= ExtendedAway ? 2 * B.offlineCapHoursExtended
+            : S.TierCount[2] > 0 ? B.offlineCapHoursExtended : B.offlineCapHours;
+        public bool WearFree => S.Currency[4] >= FreshTape;
+
+        // Targets are holdings, not counts of reset actions. One reset can cross several.
+        public (string name, double target) NextUpgrade(int t)
+        {
+            double held = S.Currency[t];
+            if (S.TierCount[t] == 0)
+            {
+                switch (t)
+                {
+                    case 0: return ("Ghost reels and Workshop", 1);
+                    case 1: return ("Two auto-buyers and 105 BPM starts", 1);
+                    case 2: return ("Tape Bell and four more auto-buyers", 1);
+                    case 3: return ("Low Reed and permanent motor upgrades", 1);
+                    case 4: return ("Keep purchased echoes and max Preservation", 1);
+                }
+            }
+            if (t <= 1)
+            {
+                var item = Catalog.Next(S, t);
+                if (item != null) return (item.Name, item.Needs);
+            }
+            if (t == 2 && PermanentPreservation < Math.Min(6, B.maxPreservation))
+                return ($"Permanent Preservation level {PermanentPreservation + 1}", held + 1);
+            if (t == 3 && S.TierCount[4] == 0 && held < S.Rings.Length - 2)
+                return ($"Permanent echo for {B.rings[2 + (int)held].voice}", held + 1);
+            if (t == 4)
+            {
+                if (held < ExtendedAway) return ($"{2 * B.offlineCapHoursExtended:0} hours of away earnings", ExtendedAway);
+                if (held < DoubleAlignments) return ("Double pay for alignments of 4+ rings", DoubleAlignments);
+                if (held < FreshTape) return ("Tape stays at 100% health", FreshTape);
+                if (held < FullStudio) return ($"Start every ring at level {B.milestoneEvery}", FullStudio);
+            }
+            return (null, 0);
+        }
+
+        public double EchoYield => B.echoYield;
+        public double Backing(int i) => B.backingCap * S.Rings[i].Level / (B.backingHalfLevel + S.Rings[i].Level);
 
         // ---- derived values ----
         public double Bpm => B.startBpm + B.bpmPerStep * S.BpmSteps;
-        public double WearRate => B.wearPerBeat * Math.Pow(B.preservationFactor, S.Preservation);
+        public double WearRate => WearFree ? 0 : B.wearPerBeat * Math.Pow(B.preservationFactor, S.Preservation);
         public double Health => HealthAt(S.WearBeats);
         public double HealthAt(double wearBeats) => Math.Max(B.healthFloor, Math.Exp(-WearRate * wearBeats));
         public double ResonanceBonus => ResonanceAt(S.Resonance);
         double ResonanceAt(double charge) => 1 + Math.Min(B.resonanceCap, B.resonancePerCharge * charge);
         public double StreakBonus => StreakLevel == 0 ? 1 : StreakLevel == 1 ? B.streak1 : B.streak2;
 
-        public double PrestigeMultiplier => Collected(S.Currency[0], S.GhostReelCount, 1, 0);
-
-        /// <summary>Income multiplier of a collection: oxide and reels add up, every later currency multiplies. Tiers below <paramref name="from"/> count as spent, tier from - 1 gains <paramref name="extra"/>.</summary>
-        double Collected(double oxide, double reels, int from, double extra)
+        public double PrestigeMultiplier
         {
-            double g = 1 + B.tiers[0].bonusPerUnit * oxide + B.ghostReelBonus * reels;
-            for (int i = 1; i < 5; i++) g *= 1 + B.tiers[i].bonusPerUnit * (i > from ? S.Currency[i] : i == from ? S.Currency[i] + extra : from > 1 ? 0 : S.Currency[i]);
-            return g;
+            get
+            {
+                double total = 1 + B.ghostReelBonus * S.GhostReelCount;
+                for (int i = 0; i < S.Currency.Length; i++)
+                    total += B.tiers[i].bonusPerUnit * S.Currency[i];
+                return total;
+            }
         }
 
-        /// <summary>The multiplier right after a prestige done now.</summary>
-        public double MultiplierAfter(int t)
-        {
-            double r = TierReward(t);
-            return t == 0 ? Collected(S.Currency[0] + r, S.GhostReelCount + 1, 1, 0) : Collected(0, t == 1 ? S.GhostReelCount : 0, t, r);
-        }
+        // Press and Vault convert whole batches. Cut and Broadcast draw on
+        // independent earned totals, so neither can erase the other's progress.
+        public double GainPerReward(int t) => B.tiers[t].bonusPerUnit
+            - (t == 1 || t == 2 ? B.tiers[t].gate * B.tiers[t - 1].bonusPerUnit : 0);
+
+        public double MultiplierAfter(int t) => PrestigeMultiplier
+            + TierReward(t) * GainPerReward(t) + (t == 0 ? B.ghostReelBonus : 0);
 
         /// <summary>How much of what the tier counts is needed for one more than <paramref name="reward"/>.</summary>
         public double NeededForMore(int t, double reward) => B.tiers[t].gate * Math.Pow(reward + 1, 1 / B.tiers[t].exponent);
@@ -65,7 +135,8 @@ namespace Overwound.Core
         public double RingYield(int i) => RingYield(i, S.Rings[i].Level);
         public double RingYield(int i, int level) => level <= 0 ? 0 : B.rings[i].baseYield * level * Math.Pow(2, level / B.milestoneEvery);
 
-        public double EventMultiplier(int k) => B.eventMultiplier[Math.Min(k, B.eventMultiplier.Length - 1)];
+        public double EventMultiplier(int k) => B.eventMultiplier[Math.Min(k, B.eventMultiplier.Length - 1)]
+            * (k >= 4 && S.Currency[4] >= DoubleAlignments ? 2 : 1);
 
         // ---- beats ----
         public void Hits(long beat, out int primes, out int echoes)
@@ -78,20 +149,24 @@ namespace Overwound.Core
                 RingSpec spec = B.rings[i];
                 int phase = (int)(beat % spec.prime);
                 if (phase == 0) primes |= 1 << i;
-                else if ((r.Echoes >= 1 && phase == spec.echo1Beat) || (r.Echoes >= 2 && phase == spec.echo2Beat)) echoes |= 1 << i;
+                else if ((spec.EchoMask(r.Echoes) & (1 << phase)) != 0) echoes |= 1 << i;
             }
         }
 
         double BasePayout(int primes, int echoes, out int count)
         {
-            double sum = 0; count = 0;
-            for (int i = 0; i < S.Rings.Length; i++)
+            // Each earlier voice earns a share of later voices on this beat.
+            // Only raw hits feed the bonus, so backing never compounds with itself.
+            double raw = 0, bonus = 0; count = 0;
+            for (int i = S.Rings.Length - 1; i >= 0; i--)
             {
                 int bit = 1 << i;
-                if ((primes & bit) != 0) { sum += RingYield(i); count++; }
-                else if ((echoes & bit) != 0) { sum += RingYield(i) * B.echoYield; count++; }
+                if (((primes | echoes) & bit) == 0) continue;
+                bonus += raw * Backing(i);
+                raw += RingYield(i) * ((primes & bit) != 0 ? 1 : EchoYield);
+                count++;
             }
-            return count == 0 ? 0 : sum * EventMultiplier(count);
+            return (raw + bonus) * EventMultiplier(count);
         }
 
         double NextResonance(int primes, out int nearA, out int nearB)
@@ -143,32 +218,33 @@ namespace Overwound.Core
         double MeanPerBeat(int only)
         {
             int n = S.Rings.Length;
-            Span<double> p = stackalloc double[n];
-            p.Clear(); // Locked rings must have zero probability even on an uncleared stack.
-            Span<double> value = stackalloc double[n]; // probability-weighted yield
-            Span<double> dist = stackalloc double[n + 1];
-            for (int i = 0; i < n; i++)
+            // Process later voices first, as in BasePayout. Each bin holds
+            // probability and probability-weighted raw and credited income.
+            Span<double> prob = stackalloc double[n + 1];
+            Span<double> raw = stackalloc double[n + 1];
+            Span<double> credit = stackalloc double[n + 1];
+            prob.Clear(); raw.Clear(); credit.Clear(); prob[0] = 1;
+            int active = 0;
+            for (int i = n - 1; i >= 0; i--)
             {
-                int e = S.Rings[i].Echoes; double prime = B.rings[i].prime;
-                if (S.Rings[i].Level <= 0) continue;
-                p[i] = (1 + e) / prime;
-                value[i] = RingYield(i) * (1 + e * B.echoYield) / prime;
+                if (!S.Rings[i].Owned) continue;
+                double prime = B.rings[i].prime;
+                int echoes = S.Rings[i].Echoes;
+                double hit = (1 + echoes) / prime, miss = 1 - hit;
+                double value = RingYield(i) * (1 + echoes * EchoYield) / prime;
+                double backing = Backing(i);
+                for (int c = ++active; c >= 1; c--)
+                {
+                    double earned = prob[c - 1] * value;
+                    double share = only < 0 || only == i ? earned + raw[c - 1] * hit * backing : 0;
+                    credit[c] = credit[c] * miss + credit[c - 1] * hit + share;
+                    raw[c] = raw[c] * miss + raw[c - 1] * hit + earned;
+                    prob[c] = prob[c] * miss + prob[c - 1] * hit;
+                }
+                prob[0] *= miss;
             }
             double total = 0;
-            for (int i = 0; i < n; i++)
-            {
-                if (p[i] == 0 || (only >= 0 && i != only)) continue;
-                dist.Clear(); dist[0] = 1; // distribution of how many OTHER rings hit
-                for (int j = 0; j < n; j++)
-                {
-                    if (j == i || p[j] == 0) continue;
-                    for (int c = n; c >= 1; c--) dist[c] = dist[c] * (1 - p[j]) + dist[c - 1] * p[j];
-                    dist[0] *= 1 - p[j];
-                }
-                double m = 0;
-                for (int c = 0; c < n; c++) m += dist[c] * EventMultiplier(c + 1);
-                total += value[i] * m;
-            }
+            for (int c = 1; c <= active; c++) total += credit[c] * EventMultiplier(c);
             return total;
         }
 
@@ -242,10 +318,14 @@ namespace Overwound.Core
         public double SettleBeats(double beats)
         {
             if (!(beats > 0)) return 0;
-            double rate = WearRate, from = S.WearBeats, floorAt = -Math.Log(B.healthFloor) / rate;
-            double decaying = Math.Max(0, Math.Min(beats, floorAt - from));
-            double integral = decaying > 0 ? (Math.Exp(-rate * from) - Math.Exp(-rate * (from + decaying))) / rate : 0;
-            integral += (beats - decaying) * B.healthFloor;
+            double rate = WearRate, integral = beats;
+            if (rate > 0)
+            {
+                double from = S.WearBeats, floorAt = -Math.Log(B.healthFloor) / rate;
+                double decaying = Math.Max(0, Math.Min(beats, floorAt - from));
+                integral = (Math.Exp(-rate * from) - Math.Exp(-rate * (from + decaying))) / rate
+                    + (beats - decaying) * B.healthFloor;
+            }
             double earned = MeanPerBeat() * PrestigeMultiplier * GhostPush * integral;
             S.WearBeats += beats;
             S.Resonance = 0;
@@ -277,8 +357,14 @@ namespace Overwound.Core
             return total;
         }
 
-        public bool RingVisible(int i) => S.Rings[i].Owned || (S.TierCount[2] >= B.rings[i].vaultGate && (i == 0 || S.Rings[i - 1].Owned));
-        public double EchoCost(int i) => S.Rings[i].Echoes == 0 ? B.rings[i].echo1Cost : B.rings[i].echo2Cost;
+        public bool RingVisible(int i) => S.Rings[i].Owned || ((B.rings[i].unlockTier < 0 || S.TierCount[B.rings[i].unlockTier] > 0) && (i == 0 || S.Rings[i - 1].Owned));
+        public double EchoCost(int i)
+        {
+            int owned = S.Rings[i].Echoes;
+            RingSpec spec = B.rings[i];
+            if (owned >= spec.EchoCapacity) return double.PositiveInfinity;
+            return owned == 0 ? spec.echo1Cost : spec.echo2Cost * Math.Pow(B.extraEchoGrowth, owned - 1);
+        }
         public double BpmCost => B.bpmCost * Math.Pow(B.bpmGrowth, S.BpmSteps);
         public double PreservationCost => B.preservationCost * Math.Pow(B.preservationGrowth, S.Preservation);
 
@@ -286,7 +372,38 @@ namespace Overwound.Core
         {
             if (S.Pulses < cost) return false;
             S.Pulses -= cost;
+            S.AutoBudget = Math.Min(S.AutoBudget, S.Pulses);
             return true;
+        }
+
+        public bool AutoUnlocked(int i) => i < S.LegacyBuyers || S.TierCount[B.autoBuyTier[i]] > 0;
+        public bool AutoEnabled(int i) => AutoUnlocked(i) && (S.AutoBuyMask & (1 << i)) != 0;
+        public void SetAutoBuy(int i, bool enabled)
+        {
+            if (enabled && AutoUnlocked(i)) S.AutoBuyMask |= 1 << i;
+            else S.AutoBuyMask &= ~(1 << i);
+            if (S.AutoBuyMask == 0) S.AutoBudget = 0;
+        }
+
+        // Only live beat payouts add allowance. At most one level per selected
+        // voice per beat. Return newly opened rings so the session can start them.
+        public int AutoBuy(double payout)
+        {
+            if (S.AutoBuyMask == 0) return 0;
+            S.AutoBudget = Math.Min(S.Pulses, S.AutoBudget + payout * B.autoBuyShare);
+            int opened = 0;
+            for (int i = 0; i < S.Rings.Length; i++)
+            {
+                if (!AutoEnabled(i) || !RingVisible(i)) continue;
+                double price = LevelCost(i);
+                if (price > S.AutoBudget) continue;
+                bool owned = S.Rings[i].Owned;
+                double remaining = S.AutoBudget - price;
+                if (!BuyLevels(i, 1)) continue;
+                S.AutoBudget = remaining;
+                if (!owned) opened |= 1 << i;
+            }
+            return opened;
         }
 
         public bool BuyLevels(int i, int n)
@@ -300,7 +417,7 @@ namespace Overwound.Core
 
         public bool BuyEcho(int i)
         {
-            if (!S.Rings[i].Owned || S.Rings[i].Echoes >= 2 || !Spend(EchoCost(i))) return false;
+            if (!S.Rings[i].Owned || S.Rings[i].Echoes >= B.rings[i].EchoCapacity || !Spend(EchoCost(i))) return false;
             S.Rings[i].Echoes++;
             return true;
         }
@@ -334,7 +451,7 @@ namespace Overwound.Core
             if (!InTime(beat))
             {
                 StreakLevel = 0; TapRun = 0;
-                if (S.FirstTapUsed) { lost = Math.Min(MeanPerBeat() * Health * PrestigeMultiplier * GhostPush * B.missBeats, S.Pulses * B.missShare); S.Pulses -= lost; }
+                if (S.FirstTapUsed) { lost = Math.Min(MeanPerBeat() * Health * PrestigeMultiplier * GhostPush * B.missBeats, S.Pulses * B.missShare); Spend(lost); }
                 return TapGrade.Miss;
             }
             _lastTap = near; TapRun++;
@@ -404,11 +521,25 @@ namespace Overwound.Core
             }
         }
 
-        public double TierReward(int t)
+        public double TierReward(int t) => RewardAt(t, TierCounter(t));
+
+        double RewardAt(int t, double c)
         {
-            double c = TierCounter(t), gate = B.tiers[t].gate;
+            double gate = B.tiers[t].gate;
+            if (t > 0) return Math.Floor(c / gate);
             return c < gate ? 0 : Math.Floor(Math.Pow(c / gate, B.tiers[t].exponent) + 1e-9);
         }
+
+        // Preview the same two transactions without spending or resetting anything.
+        public double OxidePerMinute => 60 * TierReward(0) / Math.Max(1, S.RunSeconds);
+        public double OxideAfterPress => S.Currency[0] % B.tiers[1].gate;
+        public double OxideAfterBounce => S.Currency[0] + TierReward(0);
+        public double AcetateAfterBounce => RewardAt(1, OxideAfterBounce);
+        public double NextPressOxide => Math.Ceiling(NeededForMore(1, AcetateAfterBounce));
+        public double PulsesToNextPress => Math.Max(0,
+            NeededForMore(0, NextPressOxide - S.Currency[0] - 1) - S.RunPulses);
+        public double SecondsToNextPress => Math.Max(BounceDelay - S.RunSeconds,
+            PulsesToNextPress / PulsesPerSecond);
 
         public double BounceDelay => B.bounceMinSeconds / (S.TierCount[4] > 0 ? 4 : S.TierCount[3] > 0 ? 2 : 1);
         public bool TierReady(int t) => TierVisible(t) && TierReward(t) >= 1 && (t > 0 || S.RunSeconds >= BounceDelay);
@@ -423,15 +554,16 @@ namespace Overwound.Core
             if (t == 0) { reel = StampReel(); S.GhostReelCount++; S.Reels.Add(reel); }
             S.Currency[t] += reward;
             S.TierCount[t]++;
-            if (t == 1) S.AcetateSinceDub += reward;
+            if (t == 1) { S.AcetateSinceDub += reward; S.LifetimeAcetate += reward; }
             if (t == 2) S.SealsSinceSignal += reward;
-            for (int i = 0; i < t; i++) S.Currency[i] = 0;
-            if (t >= 2) S.GhostReelCount = 0; // the reels survive the trade for Acetate
-            if (t == 3) S.AcetateSinceDub = 0;
-            if (t == 4) { S.SealsSinceSignal = 0; S.AcetateSinceDub = 0; }
-            S.ResetRun(S.TierCount[1] > 0 ? 1 : 0);
-            if (S.TierCount[3] > 0) S.Rings[1].Level = 1;
-            if (S.TierCount[4] > 0) { S.Rings[2].Level = 1; S.Preservation = Math.Min(3, B.maxPreservation); }
+            if (t == 1 || t == 2) S.Currency[t - 1] %= B.tiers[t].gate;
+            if (t == 3) S.AcetateSinceDub %= B.tiers[t].gate;
+            if (t == 4) S.SealsSinceSignal %= B.tiers[t].gate;
+            S.ResetRun();
+            ApplyPermanentUpgrades();
+            if (S.Currency[4] >= FullStudio)
+                foreach (var ring in S.Rings) ring.Level = B.milestoneEvery;
+            else if (S.TierCount[4] > 0) S.Rings[1].Level = S.Rings[2].Level = 1;
             _syncSpent = _syncTarget = _syncBefore = -1;
             StreakLevel = 0; TapRun = 0; _lastTap = -1;
             _lastPrimeMask = 0;

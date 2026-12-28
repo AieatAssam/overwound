@@ -78,6 +78,7 @@ namespace Overwound.EditorTools
                 switch (p[0])
                 {
                     case "tab": app.Interface.Select(int.Parse(p[1])); break;
+                    case "auto": app.Interface.OpenAutoBuy(); break;
                     case "settings": app.Interface.OpenSettings(); break;
                     case "guide": app.Interface.OpenGuide(); break;
                     case "workshop": app.Interface.OpenWorkshop(); break;
@@ -125,6 +126,11 @@ namespace Overwound.EditorTools
                 case "six": Rings(6, 48, 2); s.Pulses = 28640123; s.LifetimePulses = s.RunPulses = 4.2e8; s.WearBeats = 520; s.BpmSteps = 6; s.Preservation = 2; s.RunSeconds = 4000; At(200); s.FirstTapUsed = true; Reels(3); s.Currency[0] = 42; break;
                 case "eight": Rings(8, 90, 2); s.Pulses = 3.14e14; s.LifetimePulses = s.RunPulses = 4.2e15; s.WearBeats = 1500; s.BpmSteps = 14; s.Preservation = 5; s.RunSeconds = 9000; At(1000); s.FirstTapUsed = true; Reels(6); s.TierCount[1] = 4; s.TierCount[2] = 2; s.Currency[0] = 420; s.Currency[1] = 18; s.Currency[2] = 3; break;
             }
+            if (p[0] == "press") { Rings(6, 48, 2); Reels(4); s.Currency[0] = 23; s.RunSeconds = 400; s.Pulses = s.LifetimePulses = s.RunPulses = 4.2e8; At(200); }
+            if (p[0] == "auto") { Rings(4, 25, 2); Reels(5); s.TierCount[1] = 2; s.LifetimeAcetate = s.Currency[1] = 3; s.AutoBuyMask = 3; s.LifetimePulses = 1e10; At(200); }
+            if (PreviewServer.Arg("echoes", "") == "max")
+                for (int i = 0; i < s.Rings.Length; i++)
+                    if (s.Rings[i].Owned) s.Rings[i].Echoes = b.rings[i].EchoCapacity;
             if (at > 0) At(at);
             if (PreviewServer.Arg("face", "") != "") { s.Faceplate = PreviewServer.Arg("face", ""); s.Owned.Add(s.Faceplate); }
             if (PreviewServer.Arg("theme", "") != "") { s.Theme = PreviewServer.Arg("theme", ""); s.Owned.Add(s.Theme); }

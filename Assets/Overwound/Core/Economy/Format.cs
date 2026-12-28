@@ -54,11 +54,23 @@ namespace Overwound.Core
 
         public static bool Owned(GameState s, CatalogItem i) => i.Needs <= 0 || s.Owned.Contains(i.Id);
 
+        static readonly CatalogItem[][] Groups = { Faceplates, Kits, Themes };
+
+        public static CatalogItem Next(GameState s, int tier)
+        {
+            CatalogItem next = null;
+            foreach (var group in Groups)
+                foreach (var item in group)
+                    if (item.Tier == tier && !Owned(s, item) && (next == null || item.Needs < next.Needs))
+                        next = item;
+            return next;
+        }
+
         /// <summary>Adds everything the current holdings have earned. Returns the last new one, if any.</summary>
         public static CatalogItem Grant(GameState s)
         {
             CatalogItem fresh = null;
-            foreach (CatalogItem[] group in new[] { Faceplates, Kits, Themes })
+            foreach (var group in Groups)
                 foreach (CatalogItem i in group)
                     if (i.Needs > 0 && s.Currency[i.Tier] >= i.Needs && s.Owned.Add(i.Id)) fresh = i;
             return fresh;

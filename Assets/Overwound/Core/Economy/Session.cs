@@ -45,7 +45,7 @@ namespace Overwound.Core
         void SettleAway(long utcMs, double monotonic)
         {
             double away = AwayTime.Seconds(File.Stamp, utcMs, monotonic);
-            double cap = 3600 * (S.TierCount[2] > 0 ? B.offlineCapHoursExtended : B.offlineCapHours), counted = Math.Min(away, cap);
+            double cap = 3600 * Eco.AwayHours, counted = Math.Min(away, cap);
             if (counted < 1) return;
             double before = Eco.Health, earned = Eco.SettleBeats(counted * Eco.Bpm / 60);
             S.RunSeconds += counted;
@@ -80,6 +80,14 @@ namespace Overwound.Core
                 Last = Eco.PlayBeat(S.LastPaidBeat + 1);
                 Look();
                 OnBeat?.Invoke(Last);
+                int opened = Eco.AutoBuy(Last.Payout);
+                if (opened != 0)
+                {
+                    for (int i = 0; i < S.Rings.Length; i++)
+                        if ((opened & (1 << i)) != 0) SendRing(i);
+                    Refresh();
+                    OnPurchase?.Invoke();
+                }
             }
             while (Synth.TryReadOnset(out _)) { }
             UnlockFlag fresh = Eco.UpdateUnlocks(); if (fresh != 0) OnUnlock?.Invoke(fresh);
@@ -97,7 +105,7 @@ namespace Overwound.Core
         void SendRing(int i)
         {
             RingState r = S.Rings[i]; RingSpec p = B.rings[i];
-            Send(SynthCommand.SetRing(i, p.prime, r.Owned && !r.Muted, r.Echoes >= 1 ? p.echo1Beat : 0, r.Echoes >= 2 ? p.echo2Beat : 0));
+            Send(SynthCommand.SetRing(i, p.prime, r.Owned && !r.Muted, p.EchoMask(r.Echoes)));
         }
 
         public void SendAll()

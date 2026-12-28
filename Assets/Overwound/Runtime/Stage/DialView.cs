@@ -13,7 +13,7 @@ namespace Overwound
 
         sealed class Reel
         {
-            public int Index, Prime; public GameObject Go; public Material Mat; public Mesh Mesh; public float R0, R1, Drop = 1, Lamp, Eye1, Eye2; public float BuiltR0 = -1, BuiltR1 = -1; public int Echoes; public bool Unwinds; public float From0, From1, Wait;
+            public int Index, Prime; public GameObject Go; public Material Mat; public Mesh Mesh; public float R0, R1, Drop = 1, Lamp, Eye; public int EyePhase; public float BuiltR0 = -1, BuiltR1 = -1; public int Echoes; public bool Unwinds; public float From0, From1, Wait;
         }
 
         Materials _materials;
@@ -157,7 +157,7 @@ namespace Overwound
         }
 
         /// <summary>Lights a ring's lamp after a hit.</summary>
-        public void Hit(int ring, int which) { foreach (Reel r in _reels) if (r.Index == ring) { if (which == 0) r.Lamp = 1; else if (which == 1) r.Eye1 = 1; else r.Eye2 = 1; } }
+        public void Hit(int ring, int which) { foreach (Reel r in _reels) if (r.Index == ring) { if (which == 0) r.Lamp = 1; else { r.EyePhase = which; r.Eye = 1; } } }
 
         public void Pose(double beat, GameState s, Balance b, float dt)
         {
@@ -191,19 +191,19 @@ namespace Overwound
                 float drop = r.Unwinds ? 0 : Mathf.Min(1, r.Drop); drop *= drop * drop;
                 r.Go.transform.localRotation = Quaternion.Euler(0, 0, (float)(-360 * phase) + turned);
                 r.Go.transform.localPosition = new Vector3(0, 0, -RingBase + drop * .085f);
-                r.Lamp *= decay; r.Eye1 *= decay; r.Eye2 *= decay;
+                r.Lamp *= decay; r.Eye *= decay;
                 float mid = (r.R0 + r.R1) * .5f, half = (r.R1 - r.R0) * .5f;
                 float spoke = Mathf.Min(mid * Mathf.PI / r.Prime * .46f, half * .62f);
-                RingSpec spec = b.rings[r.Index];
+                int mask = b.rings[r.Index].EchoMask(r.Echoes);
                 // The prime is engraved on the free spoke nearest the far side, which is made wide enough to carry it.
                 float point = 1 / Mathf.Max(1e-4f, Radius * StageRig.Unit), tall = Mathf.Min(half * .66f, 11 * point); int free = -1;
-                for (int k = 1; k < r.Prime; k++) if (!(r.Echoes > 0 && k == spec.echo1Beat) && !(r.Echoes > 1 && k == spec.echo2Beat) && (free < 0 || Mathf.Abs(k - r.Prime * .5f) < Mathf.Abs(free - r.Prime * .5f))) free = k;
+                for (int k = 1; k < r.Prime; k++) if ((mask & (1 << k)) == 0 && (free < 0 || Mathf.Abs(k - r.Prime * .5f) < Mathf.Abs(free - r.Prime * .5f))) free = k;
                 if (tall < 2.2f * point) free = -1;
                 r.Mat.SetVector(Radii, new Vector4(r.R0, r.R1, spoke, r.Index));
                 r.Mat.SetVector(Plate, new Vector4(free, Mathf.Max(spoke, tall * (r.Prime > 9 ? .98f : .72f)), tall, point));
-                r.Mat.SetVector(Beats, new Vector4(r.Prime, spec.echo1Beat, spec.echo2Beat, r.Echoes));
+                r.Mat.SetVector(Beats, new Vector4(r.Prime, mask, r.EyePhase, r.Echoes));
                 float idle = muted ? .10f : .55f, peak = muted ? .3f : 2.4f;
-                r.Mat.SetVector(Lamp, new Vector4(idle + peak * r.Lamp, idle * .75f + peak * .7f * r.Eye1, idle * .75f + peak * .7f * r.Eye2, 1));
+                r.Mat.SetVector(Lamp, new Vector4(idle + peak * r.Lamp, idle * .75f, peak * .7f * r.Eye, 1));
             }
         }
     }

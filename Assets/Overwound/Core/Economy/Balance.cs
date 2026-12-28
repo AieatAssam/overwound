@@ -13,9 +13,17 @@ namespace Overwound.Core
         public double growth;
         public double baseYield;
         public double echo1Cost, echo2Cost;
-        public int echo1Beat, echo2Beat;
-        /// <summary>Completed Tier 3 prestiges needed before the ring can be bought.</summary>
-        public int vaultGate;
+        // Ordered to preserve the first two lamps on existing runs and ghost reels.
+        public int[] echoBeats;
+        public int EchoCapacity => echoBeats.Length;
+        public int EchoMask(int count)
+        {
+            int mask = 0;
+            for (int i = 0; i < count && i < EchoCapacity; i++) mask |= 1 << echoBeats[i];
+            return mask;
+        }
+        /// <summary>Required prestige index, or -1 for a starter voice.</summary>
+        public int unlockTier;
     }
 
     [Serializable]
@@ -38,7 +46,10 @@ namespace Overwound.Core
         public double[] eventMultiplier;
 
         public int milestoneEvery = 25;
-        public double echoYield = 0.5;
+        public double echoYield = 0.5, extraEchoGrowth = 6;
+        public int[] autoBuyTier = { 1, 1, 2, 2, 2, 2, 3, 3 };
+        public double autoBuyShare = .20;
+        public double backingHalfLevel = 110, backingCap = 0.40;
 
         public double startBpm = 90, bpmPerStep = 5;
         public int maxBpmSteps = 30;
@@ -48,7 +59,7 @@ namespace Overwound.Core
         public int maxPreservation = 12;
         public double preservationCost = 3500, preservationGrowth = 2.15;
 
-        public double ghostReelBonus = 0.25; // kept until the Master Vault
+        public double ghostReelBonus = 0.25;
         /// <summary>How many of the newest reels are heard and push the run, and how hard: a reel that was ten times faster than the run multiplies income by 10^ghostPull.</summary>
         public int ghostsPlaying = 2;
         public double ghostPull = 0.10;
@@ -73,28 +84,28 @@ namespace Overwound.Core
         {
             rings = new[]
             {
-                Ring("Ring 1", "Woodblock", 3, 0, 80, 1.14, 2, 600, 6500, 1, 2),
-                Ring("Ring 2", "Sub-Kick", 5, 6, 600, 1.15, 6, 900, 8100, 4, 2),
-                Ring("Ring 3", "Rimshot", 7, 300, 3200, 1.16, 18, 11250, 81000, 4, 2),
-                Ring("Ring 4", "Brushed Hat", 11, 24e3, 22e3, 1.17, 55, 1.2e6, 8.64e6, 3, 7),
-                Ring("Ring 5", "Glass Marimba", 13, 360e3, 180e3, 1.18, 180, 16.25e6, 117e6, 8, 4),
-                Ring("Ring 6", "Analog Pulse", 17, 9.5e6, 1.6e6, 1.19, 650, 237.5e6, 1.71e9, 12, 6),
-                Ring("Ring 7", "Tape Bell", 19, 140e6, 15e6, 1.20, 2400, 3.5e9, 25.2e9, 12, 6, 1),
-                Ring("Ring 8", "Low Reed", 23, 2.2e9, 150e6, 1.21, 9000, 55e9, 396e9, 15, 7, 1),
+                Ring("Ring 1", "Woodblock", 3, 0, 80, 1.14, 2, 600, 6500, new[] { 1, 2 }),
+                Ring("Ring 2", "Sub-Kick", 5, 6, 600, 1.15, 6, 900, 8100, new[] { 4, 2 }),
+                Ring("Ring 3", "Rimshot", 7, 300, 3200, 1.16, 18, 11250, 81000, new[] { 4, 2, 6 }),
+                Ring("Ring 4", "Brushed Hat", 11, 24e3, 22e3, 1.17, 55, 1.2e6, 8.64e6, new[] { 3, 7, 9, 5 }),
+                Ring("Ring 5", "Glass Marimba", 13, 360e3, 180e3, 1.18, 180, 16.25e6, 117e6, new[] { 8, 4, 11, 2, 6 }),
+                Ring("Ring 6", "Analog Pulse", 17, 9.5e6, 1.6e6, 1.19, 650, 237.5e6, 1.71e9, new[] { 12, 6, 3, 9, 15, 1 }),
+                Ring("Ring 7", "Tape Bell", 19, 140e6, 15e6, 1.20, 2400, 3.5e9, 25.2e9, new[] { 12, 6, 16, 3, 9, 14, 18 }, 2),
+                Ring("Ring 8", "Low Reed", 23, 2.2e9, 150e6, 1.21, 9000, 55e9, 396e9, new[] { 15, 7, 19, 11, 3, 5, 13, 21 }, 3),
             },
             tiers = new[]
             {
                 new TierSpec { name = "Bounce to Tape", currency = "Oxide", verb = "Bounce", gate = 20e6, exponent = 0.30, bonusPerUnit = 0.35 },
-                new TierSpec { name = "Press Acetate", currency = "Acetate", verb = "Press", gate = 25, exponent = 0.38, bonusPerUnit = 5.0 },
-                new TierSpec { name = "Master Vault", currency = "Vault Seals", verb = "Seal", gate = 8, exponent = 0.35, bonusPerUnit = 4.0 },
-                new TierSpec { name = "Lacquer Dubplate", currency = "Dubplates", verb = "Cut", gate = 32, exponent = 0.45, bonusPerUnit = 2.5 },
-                new TierSpec { name = "Archival Broadcast", currency = "Signal", verb = "Broadcast", gate = 12, exponent = 0.35, bonusPerUnit = 8.0 },
+                new TierSpec { name = "Press Acetate", currency = "Acetate", verb = "Press", gate = 25, exponent = 1, bonusPerUnit = 20 },
+                new TierSpec { name = "Master Vault", currency = "Vault Seals", verb = "Seal", gate = 16, exponent = 1, bonusPerUnit = 420 },
+                new TierSpec { name = "Lacquer Dubplate", currency = "Dubplates", verb = "Cut", gate = 128, exponent = 1, bonusPerUnit = 1600 },
+                new TierSpec { name = "Archival Broadcast", currency = "Signal", verb = "Broadcast", gate = 96, exponent = 1, bonusPerUnit = 16000 },
             },
             eventMultiplier = new double[] { 0, 1, 4, 18, 90, 500, 3500, 25000, 200000 },
         };
 
-        static RingSpec Ring(string name, string voice, int p, double unlock, double c0, double r, double b, double e1, double e2, int b1, int b2, int gate = 0) =>
-            new RingSpec { name = name, voice = voice, prime = p, unlockCost = unlock, baseCost = c0, growth = r, baseYield = b, echo1Cost = e1, echo2Cost = e2, echo1Beat = b1, echo2Beat = b2, vaultGate = gate };
+        static RingSpec Ring(string name, string voice, int p, double unlock, double c0, double r, double b, double e1, double e2, int[] beats, int gate = -1) =>
+            new RingSpec { name = name, voice = voice, prime = p, unlockCost = unlock, baseCost = c0, growth = r, baseYield = b, echo1Cost = e1, echo2Cost = e2, echoBeats = beats, unlockTier = gate };
     }
 
     public static class EventNames

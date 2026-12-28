@@ -55,12 +55,13 @@ namespace Overwound.Core
                 ["run"] = new JObject
                 {
                     ["beat"] = D(s.Beat), ["lastPaidBeat"] = s.LastPaidBeat, ["pulses"] = D(s.Pulses), ["runPulses"] = D(s.RunPulses),
-                    ["runSeconds"] = D(s.RunSeconds), ["wearBeats"] = D(s.WearBeats), ["bpmSteps"] = s.BpmSteps, ["preservation"] = s.Preservation,
+                    ["runSeconds"] = D(s.RunSeconds), ["autoBudget"] = D(s.AutoBudget), ["wearBeats"] = D(s.WearBeats), ["bpmSteps"] = s.BpmSteps, ["preservation"] = s.Preservation,
                     ["resonance"] = D(s.Resonance), ["best"] = s.RunBestEvent, ["rings"] = rings,
                 },
                 ["meta"] = new JObject
                 {
                     ["currency"] = Doubles(s.Currency), ["tierCount"] = new JArray(s.TierCount), ["reelCount"] = s.GhostReelCount, ["reels"] = reels,
+                    ["lifetimeAcetate"] = D(s.LifetimeAcetate), ["autoBuyMask"] = s.AutoBuyMask, ["legacyBuyers"] = s.LegacyBuyers,
                     ["acetateSinceDub"] = D(s.AcetateSinceDub), ["sealsSinceSignal"] = D(s.SealsSinceSignal),
                     ["lifetimePulses"] = D(s.LifetimePulses), ["lifetimeBeats"] = s.LifetimeBeats, ["playSeconds"] = D(s.PlaySeconds),
                     ["best"] = s.BestEvent, ["events"] = new JArray(s.EventCounts), ["firstTap"] = s.FirstTapUsed, ["unlocks"] = s.Unlocks,
@@ -98,13 +99,15 @@ namespace Overwound.Core
                 var run = (JObject)data["run"];
                 s.Beat = N(run["beat"], GameState.StartBeat); s.LastPaidBeat = (long)run["lastPaidBeat"];
                 s.Pulses = N(run["pulses"]); s.RunPulses = N(run["runPulses"]); s.RunSeconds = N(run["runSeconds"]);
+                s.AutoBudget = Math.Max(0, Math.Min(s.Pulses, N(run["autoBudget"])));
                 s.WearBeats = N(run["wearBeats"]); s.BpmSteps = (int)run["bpmSteps"]; s.Preservation = (int)run["preservation"];
                 s.Resonance = N(run["resonance"]); s.RunBestEvent = (int)run["best"];
                 var rings = (JArray)run["rings"];
+                var specs = Balance.Default().rings;
                 for (int i = 0; i < Math.Min(rings.Count, ringCount); i++)
                 {
                     s.Rings[i].Level = Math.Max(0, (int)rings[i]["level"]);
-                    s.Rings[i].Echoes = Math.Max(0, Math.Min(2, (int)rings[i]["echoes"]));
+                    s.Rings[i].Echoes = Math.Max(0, Math.Min(specs[i].EchoCapacity, (int)rings[i]["echoes"]));
                     s.Rings[i].Muted = (bool)rings[i]["muted"];
                 }
                 if (s.Rings[0].Level < 1) s.Rings[0].Level = 1;
@@ -115,6 +118,11 @@ namespace Overwound.Core
                 Fill((JArray)meta["events"], s.EventCounts, t => (long)t);
                 s.GhostReelCount = (int)meta["reelCount"];
                 s.AcetateSinceDub = N(meta["acetateSinceDub"]); s.SealsSinceSignal = N(meta["sealsSinceSignal"]);
+                s.AutoBuyMask = (int?)meta["autoBuyMask"] ?? 0;
+                s.LifetimeAcetate = N(meta["lifetimeAcetate"]);
+                // Keep buyer switches earned under the previous Acetate thresholds.
+                double a = s.LifetimeAcetate;
+                s.LegacyBuyers = (int?)meta["legacyBuyers"] ?? (a >= 16 ? 8 : a >= 8 ? 6 : a >= 3 ? 4 : a >= 1 ? 2 : 0);
                 s.LifetimePulses = N(meta["lifetimePulses"]); s.LifetimeBeats = (long)meta["lifetimeBeats"]; s.PlaySeconds = N(meta["playSeconds"]);
                 s.BestEvent = (int)meta["best"]; s.FirstTapUsed = (bool)meta["firstTap"]; s.Unlocks = (int)meta["unlocks"];
                 foreach (JToken t in (JArray)meta["owned"]) s.Owned.Add((string)t);

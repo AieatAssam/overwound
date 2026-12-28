@@ -11,7 +11,7 @@ namespace Overwound.Tests
         {
             var s = new PolyrhythmSynth(rate, bpm, 0);
             int[] primes = { 3, 5, 7 };
-            for (int i = 0; i < 3; i++) s.Send(SynthCommand.SetRing(i, primes[i], true, 0, 0));
+            for (int i = 0; i < 3; i++) s.Send(SynthCommand.SetRing(i, primes[i], true, 0));
             return s;
         }
 
@@ -38,11 +38,40 @@ namespace Overwound.Tests
         }
 
         [Test]
+        public void FullyEchoedAudioMatchesPaidHits()
+        {
+            const int rate = 24000;
+            var b = Balance.Default();
+            var file = new SaveFile { State = new GameState(8) };
+            for (int i = 0; i < 8; i++)
+            {
+                file.State.Rings[i].Level = 1;
+                file.State.Rings[i].Echoes = b.rings[i].EchoCapacity;
+            }
+            var session = new Session(b, file, rate, 1, 1);
+            var audio = new float[512];
+            int heard = 0;
+            for (int block = 0; block < 800; block++)
+            {
+                Array.Clear(audio, 0, audio.Length);
+                session.Synth.Render(audio, 1, block * 512.0 / rate, rate);
+                while (session.Synth.TryReadOnset(out OnsetEvent hit))
+                {
+                    session.Eco.Hits(hit.Beat, out int prime, out int echo);
+                    Assert.AreEqual(prime, hit.PrimeMask);
+                    Assert.AreEqual(echo, hit.EchoMask);
+                    if ((echo & 128) != 0) heard++;
+                }
+            }
+            Assert.GreaterOrEqual(heard, 8);
+        }
+
+        [Test]
         public void TempoChangesNeverSkipOrRepeatABeat()
         {
             const int rate = 48000, block = 512;
             var s = new PolyrhythmSynth(rate, 90, 0);
-            s.Send(SynthCommand.SetRing(0, 1, true, 0, 0)); // every beat
+            s.Send(SynthCommand.SetRing(0, 1, true, 0)); // every beat
             var buf = new float[block * 2];
             var rng = new Random(7);
             long expect = 1, lastSample = 0;
@@ -137,7 +166,7 @@ namespace Overwound.Tests
                 var synth = new PolyrhythmSynth(rate, 120, prime - 1);
                 synth.Send(SynthCommand.Kit(kit));
                 synth.Send(SynthCommand.Mix(0, 0));
-                synth.Send(SynthCommand.SetRing(i, prime, true, 0, 0));
+                synth.Send(SynthCommand.SetRing(i, prime, true, 0));
                 var mono = new float[rate];
                 synth.Render(mono, 1, 0, rate);
                 // Same two 200 Hz high-pass stages and strongest 50 ms as AudioRender.
@@ -162,7 +191,7 @@ namespace Overwound.Tests
         public void EveryKitAndGhostsStayFiniteLoudEnoughAndBelowFullScale([Values] Overwound.Core.DrumKit kit)
         {
             var b = Overwound.Core.Balance.Default(); var s = new Overwound.Core.PolyrhythmSynth(24000, 240, 1);
-            for (int i = 0; i < 8; i++) s.Send(Overwound.Core.SynthCommand.SetRing(i, b.rings[i].prime, true, b.rings[i].echo1Beat, b.rings[i].echo2Beat));
+            for (int i = 0; i < 8; i++) s.Send(Overwound.Core.SynthCommand.SetRing(i, b.rings[i].prime, true, b.rings[i].EchoMask(b.rings[i].EchoCapacity)));
             s.Send(Overwound.Core.SynthCommand.Kit(kit)); s.Send(Overwound.Core.SynthCommand.Wear(.4)); s.Send(Overwound.Core.SynthCommand.Volume(1));
             var reels = new System.Collections.Generic.List<Overwound.Core.GhostReel>();
             for (int i = 0; i < 3; i++) reels.Add(new Overwound.Core.GhostReel { Bpm = 100 + 20 * i, Health = .6, Primes = new[] { 3, 5, 7 }, Echoes = new[] { 2, 1, 0 }, Seed = 7 });

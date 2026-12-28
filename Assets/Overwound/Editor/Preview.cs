@@ -40,7 +40,7 @@ namespace Overwound.EditorTools
                         for (int i = 0; i < 8; i++)
                         {
                             if ((primes >> i & 1) != 0) { stage.Dial.Hit(i, 0); stage.Waterfall.Hit(i, false, 1); k++; }
-                            else if ((echoes >> i & 1) != 0) { stage.Dial.Hit(i, now % b.rings[i].prime == b.rings[i].echo1Beat ? 1 : 2); stage.Waterfall.Hit(i, true, 1); k++; }
+                            else if ((echoes >> i & 1) != 0) { stage.Dial.Hit(i, (int)(now % b.rings[i].prime)); stage.Waterfall.Hit(i, true, 1); k++; }
                         }
                         if (k >= big) { stage.Celebrate(1 + (k - 3) * .25f, k >= 5 ? 1 : 0); stage.Waterfall.Align(1); }
                     }

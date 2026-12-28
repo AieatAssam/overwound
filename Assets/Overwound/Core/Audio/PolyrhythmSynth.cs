@@ -8,7 +8,7 @@ namespace Overwound.Core
     public struct SynthCommand
     {
         public SynthCommandKind Kind;
-        public int Ring, Prime, Echo1, Echo2; // echo offset 0 means "no echo"
+        public int Ring, Prime, EchoMask;
         public bool Enabled;
         public double Value;
         public int Serial;
@@ -22,8 +22,8 @@ namespace Overwound.Core
         public static SynthCommand Mix(double hiss, double reels) => new SynthCommand { Kind = SynthCommandKind.SetMix, Value = hiss, Prime = (int)(reels * 1000) };
         /// <summary>The answer to a press of TAP. Good taps climb a scale, one step for each in a row.</summary>
         public static SynthCommand Tap(TapSound sound, int step) => new SynthCommand { Kind = SynthCommandKind.Tap, Ring = (int)sound, Prime = step };
-        public static SynthCommand SetRing(int ring, int prime, bool enabled, int echo1, int echo2) =>
-            new SynthCommand { Kind = SynthCommandKind.SetRing, Ring = ring, Prime = prime, Enabled = enabled, Echo1 = echo1, Echo2 = echo2 };
+        public static SynthCommand SetRing(int ring, int prime, bool enabled, int echoMask) =>
+            new SynthCommand { Kind = SynthCommandKind.SetRing, Ring = ring, Prime = prime, Enabled = enabled, EchoMask = echoMask };
     }
 
     /// <summary>A beat as it was rendered. Diagnostic only: currency never depends on it.</summary>
@@ -41,7 +41,7 @@ namespace Overwound.Core
     {
         public const int MaxRings = 8;
 
-        struct Ring { public bool Enabled; public int Prime, Echo1, Echo2; }
+        struct Ring { public bool Enabled; public int Prime, EchoMask; }
 
         readonly Ring[] _rings = new Ring[MaxRings];
         readonly PercussionVoice[] _voices = new PercussionVoice[MaxRings * 2];
@@ -133,7 +133,7 @@ namespace Overwound.Core
                 if (!r.Enabled) continue;
                 int phase = (int)(beat % r.Prime);
                 if (phase == 0) primes |= 1 << i;
-                else if (phase == r.Echo1 || phase == r.Echo2) echoes |= 1 << i;
+                else if ((r.EchoMask & (1 << phase)) != 0) echoes |= 1 << i;
                 else continue;
                 if (phase == 0) lead = i;
                 energy += phase == 0 ? 1f : .25f;
@@ -220,7 +220,7 @@ namespace Overwound.Core
             switch (c.Kind)
             {
                 case SynthCommandKind.SetRing:
-                    _rings[c.Ring] = new Ring { Enabled = c.Enabled && c.Prime > 0, Prime = c.Prime, Echo1 = c.Echo1, Echo2 = c.Echo2 };
+                    _rings[c.Ring] = new Ring { Enabled = c.Enabled && c.Prime > 0, Prime = c.Prime, EchoMask = c.EchoMask };
                     break;
                 case SynthCommandKind.SetBpm:
                     _pendingBpm = c.Value; // takes effect on the next beat, so the phase is continuous
